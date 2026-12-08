@@ -150,8 +150,13 @@ class Cliente:
     de módulo, para não vazar estado entre coletas."""
 
     def __init__(self, adaptativo, *, config: Config = Config(),
-                 user_agent=USER_AGENT_PADRAO, progresso=None, cancelado=None):
+                 user_agent=USER_AGENT_PADRAO, progresso=None, cancelado=None,
+                 evento=None):
         self._adaptativo = adaptativo
+        self._evento = evento
+        # consulta em andamento NESTA thread (rótulo, tentativas, páginas):
+        # é o que deixa `get` dizer a que consulta pertence uma tentativa
+        self._ctx = threading.local()
         self._config = config
         self._dedup = Dedup(config.janela_operacional)
         self._user_agent = user_agent
@@ -198,6 +203,22 @@ class Cliente:
         except Exception:
             pass  # aviso é cortesia; não pode derrubar o retry por isso
 
+    def emitir(self, tipo, **campos):
+        """Evento estruturado (ver `Motor`, parâmetro `evento`). Fora do
+        `Dedup`: cada ocorrência vira um evento, pra quem consome contar.
+        Exceção no callback é logada e engolida — inclusive
+        `SyncCancelado`: cancelar é pelo `cancelado`, e o evento nunca muda
+        o fluxo da coleta."""
+        if not self._evento:
+            return
+        try:
+            self._evento({"tipo": tipo, "t": time.time(), **campos})
+        except Exception:
+            _log.warning("callback de evento falhou (%s)", tipo, exc_info=True)
+
+    def _rotulo_atual(self):
+        return getattr(self._ctx, "rotulo", None)
+
     def _avisar_causa_recorrente(self, chave, mensagem):
         """Como `avisar_progresso`, mas agrupado por `chave` — ver `Dedup`.
         Usado só nos avisos de retry por falha (a fonte real do storm de
@@ -243,7 +264,12 @@ class Cliente:
         # diferentes, e quem filtra o log precisa distinguir as duas
         rota = url_base.split("://", 1)[-1] + caminho
 
-        def retentar(chave, mensagem, espera):
+        def retentar(chave, mensagem, espera, teto=None):
+            teto = teto or tentativas
+            mensagem = f"{mensagem} · tentativa {tentativa + 1} de {teto}"
+            self.emitir("tentativa", caminho=caminho, rotulo=self._rotulo_atual(),
+                        pagina=params.get("pagina"), n=tentativa + 1, max=teto,
+                        causa=chave, espera_s=round(espera, 1))
             # caminho comum de toda falha transitória: conta como bloqueio
             # (o paralelismo cai sozinho na próxima leva, em vez de insistir
             # com várias conexões contra quem já pede trégua), avisa uma vez
@@ -256,6 +282,8 @@ class Cliente:
 
         for tentativa in range(tentativas):
             self._checar_cancelado()
+            if hasattr(self._ctx, "tentativas"):
+                self._ctx.tentativas += 1
             if pacing:
                 # intervalo por HOST, valendo entre threads e (com ritmo
                 # compartilhado) entre processos — o PNCP limita por IP; e
@@ -273,6 +301,9 @@ class Cliente:
                     # não sabem se alguns 429 numa janela são o portal
                     # recusando ou o ruído normal de uma fila grande andando
                     self._adaptativo.registrar_sucesso()
+                    if tentativa:
+                        self.emitir("recuperado", caminho=caminho,
+                                    rotulo=self._rotulo_atual(), n=tentativa + 1)
                     _log.debug("GET %s status=%d tentativa=%d %.2fs", rota,
                                resp.status, tentativa + 1, time.monotonic() - inicio)
                     if resp.status == 204:
@@ -316,14 +347,16 @@ class Cliente:
                     self._ritmo.bloquear(_ritmo.chave_do_host(url_base), espera,
                                          self._dormir)
                     retentar("http429", f"PNCP pedindo pra esperar (429) em {caminho}",
-                             0 if pacing else espera)
+                             0 if pacing else espera,
+                             min(tentativas, TENTATIVAS_429))
                     continue
                 teto = min(tentativas, TENTATIVAS_422) if e.code == 422 else tentativas
                 if e.code in HTTP_TRANSITORIOS and tentativa < teto - 1:
                     pedido = (_retry_after(e.headers, self._config.retry_after_teto)
                               if e.code == 503 else None)
                     retentar(f"http{e.code}", f"PNCP respondeu HTTP {e.code} em {caminho}",
-                             pedido if pedido is not None else _espera(tentativa))
+                             pedido if pedido is not None else _espera(tentativa),
+                             teto)
                     continue
                 # o corpo do 4xx do PNCP costuma trazer o motivo de
                 # verdade — descartá-lo deixa só o código, sem nada pra
@@ -390,6 +423,8 @@ class Cliente:
                              {**params, "pagina": pagina,
                               "tamanhoPagina": tamanho_pagina},
                              pacing=pacing, modo_404="retry")
+            if hasattr(self._ctx, "paginas"):
+                self._ctx.paginas += 1
             if not dados or not dados.get("data"):
                 if pagina > 1:
                     raise PncpErro(
@@ -415,9 +450,29 @@ class Cliente:
                 return
             pagina += 1
 
-    def baixar(self, url_base, caminho, consultas, tamanho_pagina):
+    def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
+        """Uma consulta paginada inteira, medida: (registros, erro|None,
+        medida). A medida (páginas, tentativas, duração) vem do contexto
+        da thread que `get`/`paginar` incrementam."""
+        self._ctx.rotulo, self._ctx.tentativas, self._ctx.paginas = rotulo, 0, 0
+        inicio = time.monotonic()
+        try:
+            lote, erro = list(self.paginar(url_base, caminho, params,
+                                           tamanho_pagina)), None
+        except PncpErro as e:
+            lote, erro = [], e
+        finally:
+            medida = {"paginas": self._ctx.paginas,
+                      "tentativas": self._ctx.tentativas,
+                      "duracao_s": round(time.monotonic() - inicio, 1)}
+            del self._ctx.rotulo, self._ctx.tentativas, self._ctx.paginas
+        return lote, erro, medida
+
+    def baixar(self, url_base, caminho, consultas, tamanho_pagina, *,
+               com_medida=False):
         """Baixa várias consultas independentes: gera (rótulo, registros,
-        erro|None) conforme cada uma termina.
+        erro|None) conforme cada uma termina — com `com_medida`, um 4º
+        item: dict com paginas, tentativas e duracao_s da consulta.
 
         Só as requisições vão para as threads — quem consome decide o que
         fazer com a falha; o que ela não pode fazer é dar a fase por
@@ -434,24 +489,20 @@ class Cliente:
             leva, pendentes = pendentes[:4 * conexoes], pendentes[4 * conexoes:]
             if conexoes <= 1:
                 for rotulo, params in leva:
-                    try:
-                        lote, erro = list(self.paginar(
-                            url_base, caminho, params, tamanho_pagina)), None
-                    except PncpErro as e:
-                        lote, erro = [], e
-                    yield rotulo, lote, erro
+                    lote, erro, medida = self._consulta(
+                        rotulo, url_base, caminho, params, tamanho_pagina)
+                    yield (rotulo, lote, erro, medida) if com_medida else (
+                        rotulo, lote, erro)
                 continue
             ex = concurrent.futures.ThreadPoolExecutor(conexoes)
             try:
-                futuros = {ex.submit(lambda p=p: list(self.paginar(
-                    url_base, caminho, p, tamanho_pagina))): rotulo
-                    for rotulo, p in leva}
+                futuros = {ex.submit(self._consulta, rotulo, url_base, caminho,
+                                     p, tamanho_pagina): rotulo
+                           for rotulo, p in leva}
                 for f in concurrent.futures.as_completed(futuros):
-                    try:
-                        lote, erro = f.result(), None
-                    except PncpErro as e:
-                        lote, erro = [], e
-                    yield futuros[f], lote, erro
+                    lote, erro, medida = f.result()
+                    yield (futuros[f], lote, erro, medida) if com_medida else (
+                        futuros[f], lote, erro)
             finally:
                 # Isto é um GERADOR: se quem consome parar de iterar antes
                 # do fim (o disjuntor de quem chama fazendo break/raise), o

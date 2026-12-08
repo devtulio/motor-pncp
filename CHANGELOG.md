@@ -2,6 +2,22 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `Motor(evento=fn)`: eventos estruturados `consulta_fim`, `tentativa`,
+  `recuperado`, `repescagem` e `disjuntor`, fora do agrupamento de avisos
+  (ver MANUAL, "Eventos estruturados"). Exceção no callback é logada e
+  ignorada. Pedido do Licitarium EX (auditoria do log do sync, 07/12/2026).
+- `Cliente.baixar(..., com_medida=True)`: 4º item com `paginas`,
+  `tentativas` e `duracao_s` da consulta.
+
+### Changed
+- Texto do `progresso` no fim de consulta: sem a reticência (parecia
+  início) e com ` — falhou: <erro>` quando a consulta falhou. O `(N/M)`
+  não mudou.
+- Aviso de retry termina em ` · tentativa N de M`.
+
 ## [1.9.0] — 2026-11-24
 
 ### Added

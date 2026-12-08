@@ -76,16 +76,24 @@ class Motor:
     chega nesses trechos (fica silenciado pelo agrupamento de avisos
     repetidos), então a parada por ele pode demorar minutos num storm.
     Os dois mecanismos convivem; este é o mais rápido.
+
+    `evento`, se passado, é chamado com um `dict` por acontecimento da
+    coleta, sem o agrupamento do `progresso` (serve de contagem). Todo
+    evento traz `tipo` e `t` (`time.time()`); os tipos e campos estão no
+    MANUAL (seção "Eventos estruturados"). Pode ser chamado de várias
+    threads ao mesmo tempo. Exceção dentro dele é logada e ignorada,
+    `SyncCancelado` inclusive: para parar, use `cancelado`.
     """
 
     def __init__(self, *, config: Config = Config(), user_agent=USER_AGENT_PADRAO,
-                 progresso=None, cancelado=None, base=BASE, base_pncp=BASE_PNCP):
+                 progresso=None, cancelado=None, evento=None, base=BASE,
+                 base_pncp=BASE_PNCP):
         self._config = config
         self._user_agent = user_agent
         self._adaptativo = Adaptativo(config)
         self._cliente = Cliente(self._adaptativo, config=config,
                                 user_agent=user_agent, progresso=progresso,
-                                cancelado=cancelado)
+                                cancelado=cancelado, evento=evento)
         self._base = base
         self._base_pncp = base_pncp
 
@@ -156,27 +164,45 @@ class Motor:
 
         for passada in (1, 2):
             if passada == 2:
+                self._cliente.emitir("repescagem", rotulo_fase=rotulo_fase,
+                                     pendentes=len(pendentes),
+                                     pausa_s=self._config.repescagem_pausa)
                 self._cliente.avisar_progresso(
                     f"{rotulo_fase} — repetindo {len(pendentes)} consulta(s) "
                     f"que falharam, em {self._config.repescagem_pausa:.0f}s…")
                 self._cliente._dormir(self._config.repescagem_pausa)
             lote_atual = [(_Rotulo(r, i), p) for i, (r, p) in pendentes.items()]
             gerador = self._cliente.baixar(self._base, caminho, lote_atual,
-                                           tamanho_pagina)
+                                           tamanho_pagina, com_medida=True)
             try:
-                for rotulo, lote, erro in gerador:
+                for rotulo, lote, erro, *resto in gerador:
+                    medida = resto[0] if resto else {}
                     if passada == 1:
                         feitas += 1
+                    # sai quando a consulta TERMINA: sem reticência (parecia
+                    # início) e com o erro, que antes não aparecia aqui
                     self._cliente.avisar_progresso(
-                        f"{rotulo_fase} — {rotulo} ({feitas}/{total})…")
+                        f"{rotulo_fase} — {rotulo} ({feitas}/{total})"
+                        + (f" — falhou: {erro}" if erro else ""))
+                    self._cliente.emitir(
+                        "consulta_fim", rotulo_fase=rotulo_fase, rotulo=str(rotulo),
+                        indice=getattr(rotulo, "indice", None), total=total,
+                        passada=passada, registros=len(lote),
+                        erro=str(erro) if erro else None, **medida)
                     if erro:
                         primeiro_erro = primeiro_erro or f"{rotulo}: {erro}"
                         if disjuntor.falha():
-                            raise erro_final(
+                            mensagem = (
                                 f"{rotulo_fase}: parado após {disjuntor.seguidas} "
                                 f"falhas seguidas e {disjuntor.mudo_ha}min sem "
                                 f"nenhuma resposta boa — {len(pendentes)} "
                                 f"consultas por fazer — {primeiro_erro}")
+                            self._cliente.emitir(
+                                "disjuntor", rotulo_fase=rotulo_fase,
+                                mensagem=mensagem, seguidas=disjuntor.seguidas,
+                                mudo_min=disjuntor.mudo_ha,
+                                pendentes=len(pendentes))
+                            raise erro_final(mensagem)
                         continue
                     disjuntor.sucesso()
                     pendentes.pop(getattr(rotulo, "indice", None), None)

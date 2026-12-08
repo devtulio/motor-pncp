@@ -24,7 +24,7 @@ ver [README.md](README.md). Tudo que está documentado aqui é **contrato**
 
 ```python
 Motor(*, config: Config = Config(), user_agent: str = ..., progresso=None,
-     cancelado: threading.Event | None = None,
+     cancelado: threading.Event | None = None, evento=None,
      base: str = BASE, base_pncp: str = BASE_PNCP)
 ```
 
@@ -38,6 +38,7 @@ estado adaptativo (bloqueios/sucessos recentes, pacing, dedup de avisos)
 | `user_agent` | Enviado em toda requisição. Identifique seu sistema — o PNCP não exige, mas ajuda a instituição a saber quem está batendo na API dela. |
 | `progresso` | `callable(str)` opcional, chamado a cada ponto natural da coleta (contratação processada, retry em andamento). Levantar `SyncCancelado` de dentro dele interrompe a coleta no próximo ponto de checagem — não no meio de uma requisição em voo. **Precisa ser thread-safe**: `itens_e_resultados` busca resultados em paralelo, e retries de requisições concorrentes chamam `progresso` de threads diferentes ao mesmo tempo. |
 | `cancelado` | `threading.Event` opcional. Acionado, interrompe a coleta antes da próxima requisição e **acorda na hora** qualquer espera de backoff/`Retry-After` em andamento, levantando `SyncCancelado`. É o caminho mais rápido de parar: o `progresso` fica silenciado pelo agrupamento de avisos repetidos durante um storm, e por ele a parada pode demorar minutos. Ver [Cancelamento cooperativo](#cancelamento-cooperativo). |
+| `evento` | `callable(dict)` opcional (desde 1.10.0): um evento estruturado por acontecimento da coleta, **sem** o agrupamento de avisos do `progresso` — serve de contagem. Ver [Eventos estruturados](#eventos-estruturados). |
 | `base` / `base_pncp` | URLs base — normalmente não precisam mudar; existem pra testes/mocks. |
 
 ### `contratacoes(codigo_ibge, inicio, fim) -> Iterator[Contratacao]`
@@ -493,6 +494,36 @@ em exatamente uma linha `GET`, uma `retry` ou um `WARNING` de tentativas
 esgotadas. O `WARNING` de 429 é extra: um 429 que vai ser repetido gera
 também a linha `retry`, então não conte os dois. O callback `progresso` continua sendo o canal pra UI; o log
 é pra diagnóstico e métricas.
+
+### Eventos estruturados
+
+Desde 1.10.0. Passe `Motor(evento=fn)`: `fn` recebe um `dict` por
+acontecimento. O `progresso` é texto pra tela e junta avisos repetidos
+(5 min por causa); o `evento` não junta nada — é o canal pra log de
+execução e contagem.
+
+- Todo evento traz `tipo` e `t` (`time.time()`, pra ordenar eventos de
+  threads diferentes).
+- Pode ser chamado de **várias threads** ao mesmo tempo: seja thread-safe.
+- Exceção dentro de `fn` é logada (`WARNING`) e ignorada, **inclusive
+  `SyncCancelado`**: o evento nunca muda o fluxo da coleta. Para parar,
+  use `cancelado`.
+
+| `tipo` | Quando | Campos |
+|---|---|---|
+| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas) |
+| `tentativa` | Uma requisição falhou e vai ser repetida | `caminho`, `rotulo` (`None` em chamada avulsa, ex. `itens_da_compra`), `pagina`, `n`, `max` (teto daquela chamada: 5 padrão, 2 com escada curta, no 422 e no 429), `causa` (a mesma chave do log `DEBUG`: `http503`, `rede:TimeoutError`…), `espera_s` |
+| `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |
+| `repescagem` | A fase vai repetir as consultas que falharam | `rotulo_fase`, `pendentes`, `pausa_s` |
+| `disjuntor` | O disjuntor desistiu da fase | `rotulo_fase`, `mensagem` (o texto do `PncpErro`), `seguidas`, `mudo_min`, `pendentes` |
+
+O texto do `progresso` mudou junto, compatível com quem lê `(N/M)`: o fim
+de consulta saiu da forma `Fase — rótulo (3/26)…` para `Fase — rótulo
+(3/26)` e, com erro, `Fase — rótulo (3/26) — falhou: <erro>`; o aviso de
+retry ganhou ` · tentativa N de M` antes da contagem do agrupamento
+(`… (TimeoutError) · tentativa 1 de 5 (×2 em 5min)`). Na linha agrupada,
+o N é o da chamada que emitiu o aviso; a contagem completa está nos
+eventos `tentativa`.
 
 ### Falha parcial: repita só o que falhou
 

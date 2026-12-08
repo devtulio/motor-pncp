@@ -13,7 +13,7 @@ from motor_pncp.tipos import Contratacao, Item
 # ── contratacoes() ─────────────────────────────────────────────────────
 
 def test_contratacoes_gera_um_registro_tipado_por_consulta_bem_sucedida(monkeypatch):
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         for nome, params in consultas:
             yield nome, [{"nome": nome}], None
 
@@ -28,7 +28,7 @@ def test_contratacoes_levanta_erro_se_alguma_consulta_falhar(monkeypatch):
     """Mesmo sem o disjuntor disparar, uma janela que falhou não pode
     passar batido — quem persiste precisa saber pra não avançar a marca
     d'água sobre um buraco no acervo."""
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         primeira = True
         for nome, params in consultas:
             if primeira:
@@ -46,7 +46,7 @@ def test_contratacoes_disjuntor_para_cedo_e_preserva_o_ja_coletado(monkeypatch):
     relogio = [0.0]
     monkeypatch.setattr(time, "monotonic", lambda: relogio[0])
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         for i, (nome, params) in enumerate(consultas):
             if i == 0:
                 yield nome, [{"nome": nome}], None  # 1 sucesso primeiro
@@ -66,7 +66,7 @@ def test_contratacoes_usa_config_customizado_no_disjuntor(monkeypatch):
     relogio = [0.0]
     monkeypatch.setattr(time, "monotonic", lambda: relogio[0])
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         for nome, params in consultas:
             relogio[0] += 1  # bem menos que o sem_sucesso_limite default
             yield nome, [], PncpErro("morto")
@@ -82,7 +82,7 @@ def test_contratacoes_usa_config_customizado_no_disjuntor(monkeypatch):
 def test_contratos_gera_registros_tipados(monkeypatch):
     from motor_pncp.tipos import Contrato
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         assert caminho == "/v1/contratos/atualizacao"
         for rotulo, params in consultas:
             assert params["cnpjOrgao"] == "123"
@@ -97,7 +97,7 @@ def test_contratos_gera_registros_tipados(monkeypatch):
 def test_atas_gera_registros_tipados(monkeypatch):
     from motor_pncp.tipos import Ata
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         assert caminho == "/v1/atas/atualizacao"
         for rotulo, params in consultas:
             assert params["cnpj"] == "123"
@@ -115,7 +115,7 @@ def test_pca_usa_chaves_de_data_proprias_e_respeita_data_minima(monkeypatch):
 
     vistos = []
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         assert caminho == "/v1/pca/atualizacao"
         for rotulo, params in consultas:
             vistos.append(params)
@@ -136,7 +136,7 @@ def test_pca_nao_consulta_nada_se_janela_inteira_e_anterior_ao_minimo(monkeypatc
 
     from motor_pncp.dominio import DATA_INICIO_PCA
 
-    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def baixar_fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         raise AssertionError("não deveria consultar nada")
 
     monkeypatch.setattr(Cliente, "baixar", baixar_fake)

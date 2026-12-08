@@ -21,7 +21,7 @@ def baixar_que_falha(falhas_por_modalidade):
     restantes = dict(falhas_por_modalidade)
     chamadas = []
 
-    def fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         chamadas.append([str(r) for r, _ in consultas])
         for rotulo, params in consultas:
             if restantes.get(str(rotulo), 0) > 0:
@@ -92,7 +92,7 @@ def test_refazer_que_ainda_falha_levanta_erro_so_com_o_que_sobrou(monkeypatch):
 
 
 def test_disjuntor_inclui_as_consultas_nem_tentadas(monkeypatch):
-    def fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         for rotulo, params in consultas:
             yield rotulo, [], PncpErro("morto")
 
@@ -112,7 +112,7 @@ def test_rotulo_repetido_entre_janelas_nao_confunde_a_repescagem(monkeypatch):
     estado = {"falhou": False}
     chamadas = []
 
-    def fake(self, url_base, caminho, consultas, tamanho_pagina):
+    def fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
         chamadas.append([(str(r), p["dataInicial"]) for r, p in consultas])
         for rotulo, params in consultas:
             alvo = str(rotulo) == "Concurso" and params["dataInicial"] == "20240101"
