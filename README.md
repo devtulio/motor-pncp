@@ -143,7 +143,8 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
   pausa inteira no 429 e coordenação entre processos da mesma máquina —
   o que o PNCP pediu, porque o limite dele é por IP.
 - **Nunca ficar mudo.** Toda espera de retry avisa (`progresso`), com
-  avisos da mesma causa agrupados por janela pra não inundar.
+  avisos da mesma causa agrupados por janela pra não inundar; para contar,
+  o callback `evento` traz cada tentativa e cada consulta, sem agrupar.
 - **Parar cedo de verdade.** Gerador fechado no meio não espera as
   requisições já enfileiradas pagarem o orçamento inteiro de retry, e o
   token `cancelado` acorda qualquer espera de backoff na hora.

@@ -68,7 +68,7 @@
       "id": "interface",
       "type": "frontend",
       "label": "Interface",
-      "sublabel": "progresso · Parar",
+      "sublabel": "progresso · evento · Parar",
       "row": 0,
       "col": 2,
       "size": [
