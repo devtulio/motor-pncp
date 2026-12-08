@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.10.0] — 2026-12-07
 
 ### Added
 - `Motor(evento=fn)`: eventos estruturados `consulta_fim`, `tentativa`,
