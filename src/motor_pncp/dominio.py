@@ -76,6 +76,9 @@ def dt(valor: str | None) -> datetime | None:
     estava gravado. Quem persiste como TEXT (sem precisar de um
     `datetime` de verdade) não precisa chamar isto — é só pra quem
     grava num tipo de data/hora real.
+
+    Texto que não é data ISO levanta `ValueError` — de propósito: data
+    ilegível não vira `None` (falha ≠ ausência).
     """
     if not valor:
         return None
