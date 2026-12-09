@@ -66,7 +66,7 @@ muda é agrupar, não esperar.
 
 ## 5. Gates antes de qualquer tag
 
-1. `pytest` verde (roda contra `src/`, não contra uma cópia instalada).
+1. `pytest` verde (roda contra `src/`, não contra uma cópia instalada). Inclui `tests/test_documentacao.py`, a guarda que falha se método público, campo de `Config`, export, argumento do CLI ou a versão não estiverem no MANUAL, README ou CHANGELOG. Mudou comportamento, tela ou comando: a documentação vai no mesmo commit.
 2. `ruff check src tests` e `bandit -q -c pyproject.toml -r src` limpos.
 3. **Mudança de comportamento exige smoke contra o portal real**:
    `PYTHONPATH=src python -m motor_pncp <ibge>` com todas as fases
