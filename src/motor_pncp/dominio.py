@@ -6,9 +6,13 @@ DATA_INICIO_PNCP = date(2021, 1, 1)  # portal entrou no ar em ago/2021
 DATA_INICIO_PCA = date(2021, 4, 1)  # /v1/pca/atualizacao rejeita datas anteriores
 JANELA_MAX_DIAS = 364  # a API de consulta limita o range de datas por chamada
 
-# Modalidades da Lei 14.133/2021 — /v1/contratacoes/* exige
+# Modalidades ativas no PNCP — /v1/contratacoes/* exige
 # codigoModalidadeContratacao, por isso quem consulta por período tem que
-# iterar por modalidade mesmo quando a maioria não devolve nada.
+# iterar por modalidade mesmo quando a maioria não devolve nada. Fonte: a
+# tabela viva GET https://pncp.gov.br/api/pncp/v1/modalidades (conferida
+# em 08/12/2026: 20 ativas), NÃO o manual de consultas v1.0, que parou nas
+# 13. Código fora desta lista nunca é pedido — vira ausência silenciosa.
+# Ao revisar, compare com a tabela viva.
 MODALIDADES = {
     1: "Leilão eletrônico",
     2: "Diálogo competitivo",
@@ -23,6 +27,13 @@ MODALIDADES = {
     11: "Pré-qualificação",
     12: "Credenciamento",
     13: "Leilão presencial",
+    14: "Inaplicabilidade da licitação",
+    15: "Chamada pública",
+    16: "Concorrência eletrônica internacional",
+    17: "Concorrência presencial internacional",
+    18: "Pregão eletrônico internacional",
+    19: "Pregão presencial internacional",
+    20: "Diálogo competitivo internacional",
 }
 
 

@@ -256,7 +256,7 @@ class Motor:
         """Gera `Contratacao` atualizadas de um município, por modalidade e
         janela de datas.
 
-        São 13 modalidades × janelas de até 364 dias, todas independentes
+        São 20 modalidades (`MODALIDADES`) × janelas de até 364 dias, todas independentes
         (a API exige o loop por modalidade mesmo quando a maioria não
         devolve nada para um município pequeno). Baixadas em paralelo
         conforme a saúde do portal.
@@ -296,7 +296,7 @@ class Motor:
 
         Para observar um órgão fora do município que você sincroniza — um
         tribunal de contas, uma secretaria estadual — sem baixar a cidade
-        inteira em que as unidades dele ficam. Mesmas 13 modalidades ×
+        inteira em que as unidades dele ficam. Mesmas 20 modalidades ×
         janelas de até 364 dias, mesma resiliência e mesmo erro de
         `contratacoes` (repescagem, `PncpErro.consultas_falhas`,
         `Motor.refazer`).

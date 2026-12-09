@@ -40,3 +40,11 @@ def test_dt_string_sem_fuso_vira_utc_direto():
 def test_dt_string_com_fuso_explicito_e_preservada():
     resultado = dt("2026-01-05T10:00:00-03:00")
     assert resultado.utcoffset().total_seconds() == -3 * 3600
+
+
+def test_modalidades_cobrem_a_tabela_viva_do_pncp():
+    """Guarda: GET /api/pncp/v1/modalidades tinha 20 ativas em 08/12/2026.
+    Código fora da lista nunca é pedido (ausência silenciosa); ao revisar
+    contra a tabela viva, atualize os dois lados."""
+    from motor_pncp.dominio import MODALIDADES
+    assert set(MODALIDADES) == set(range(1, 21))

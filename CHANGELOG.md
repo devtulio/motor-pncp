@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- `MODALIDADES` tinha só as 13 da Lei 14.133; o PNCP tem 20 ativas
+  (14 Inaplicabilidade da licitação, 15 Chamada pública, 16–19 concorrência
+  e pregão internacionais, 20 Diálogo competitivo internacional).
+  `contratacoes` e `contratacoes_do_orgao` nunca pediam as 7 que faltavam:
+  o que foi publicado nelas não chegava, sem erro (ausência silenciosa).
+  Conferido ao vivo em 08/12/2026: a API de consulta devolve a 15 e a 16.
+  Quem consome deve reler o histórico para recuperar o que ficou de fora.
+  Custo: 7 consultas a mais por janela e município.
+
 ## [1.10.0] — 2026-12-07
 
 ### Added

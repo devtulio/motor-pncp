@@ -19,7 +19,7 @@ def test_contratacoes_gera_um_registro_tipado_por_consulta_bem_sucedida(monkeypa
 
     monkeypatch.setattr(Cliente, "baixar", baixar_fake)
     itens = list(Motor().contratacoes(123, date(2024, 1, 1), date(2024, 1, 1)))
-    assert len(itens) == len(MODALIDADES)  # 1 janela x 13 modalidades
+    assert len(itens) == len(MODALIDADES)  # 1 janela x 20 modalidades
     assert all(isinstance(item, Contratacao) for item in itens)
     assert {item.raw["nome"] for item in itens} == set(MODALIDADES.values())
 

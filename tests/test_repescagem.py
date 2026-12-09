@@ -65,7 +65,7 @@ def test_falha_persistente_diz_quais_consultas_e_refazer_repete_so_elas(monkeypa
     monkeypatch.setattr(Cliente, "baixar", fake)
     motor = Motor()
     vistos = []
-    with pytest.raises(PncpErro, match="2 de 13 consultas falharam") as info:
+    with pytest.raises(PncpErro, match=f"2 de {len(MODALIDADES)} consultas falharam") as info:
         for r in motor.contratacoes(123, DIA, DIA):
             vistos.append(r)
     assert len(vistos) == len(MODALIDADES) - 2  # o resto já foi entregue

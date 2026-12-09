@@ -46,7 +46,7 @@ def portal(monkeypatch, *, so_pregao=True, falha_modalidade=None):
 def test_usa_a_rota_de_publicacao_com_filtro_cnpj_e_sem_municipio(monkeypatch):
     pedidas = portal(monkeypatch)
     registros = list(Motor().contratacoes_do_orgao(CNPJ, *UM_DIA))
-    assert len(pedidas) == len(MODALIDADES)          # 13 modalidades × 1 janela
+    assert len(pedidas) == len(MODALIDADES)          # 20 modalidades × 1 janela
     for url in pedidas:
         partes = urllib.parse.urlparse(url)
         q = urllib.parse.parse_qs(partes.query)

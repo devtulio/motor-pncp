@@ -527,7 +527,7 @@ eventos `tentativa`.
 
 ### Falha parcial: repita só o que falhou
 
-Uma fase em lote são dezenas de consultas independentes (13 modalidades
+Uma fase em lote são dezenas de consultas independentes (20 modalidades
 × janelas). O motor já repete sozinho, uma vez, as que falharam
 (repescagem). Se ainda assim sobrar falha, não refaça a janela inteira:
 
