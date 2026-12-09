@@ -309,7 +309,7 @@ from motor_pncp import janelas, amd, num, primeiro, dt
 
 | Constante | Valor / uso |
 |---|---|
-| `MODALIDADES` | `dict` código → nome, as 20 modalidades ativas na tabela de domínio do PNCP (`/v1/modalidades`, conferida em 08/12/2026). É o padrão de `contratacoes*` e o domínio válido de `modalidades=`. Código fora dela nunca é pedido; ao mudar a tabela do PNCP, o teste-guarda acusa. |
+| `MODALIDADES` | `dict` código → nome, as 20 modalidades ativas na tabela de domínio do PNCP (`/v1/modalidades`, conferida em 08/12/2026). É o padrão de `contratacoes*` e o domínio válido de `modalidades=`. Código fora dela nunca é pedido: se o PNCP criar uma modalidade nova, ela só entra aqui por atualização manual (o teste-guarda compara com a lista fixa do código, não com o portal). |
 | `DATA_INICIO_PNCP` | `date(2021, 1, 1)` — início padrão das consultas e das contagens. |
 | `DATA_INICIO_PCA` | `date(2021, 4, 1)` — a rota de PCA rejeita datas anteriores; `pca` ajusta sozinho. |
 | `JANELA_MAX_DIAS` | `364` — limite de dias por consulta; `janelas()` fatia por ele. |
@@ -786,11 +786,11 @@ lógica; só uma chamada real prova que o envelope ainda se chama
 
 O resumo separa por host, porque eles caem independentemente:
 
-| Host | Fases | 2026-09-06 | 2026-09-07 | 2026-09-08 | 2026-09-19 |
-|---|---|---|---|---|---|
-| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca` | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo |
-| `api/pncp` | `consultar_orgao`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) |
-| Banco Central | `ipca` | ok | ok | ok | ok |
+| Host | Fases | 2026-09-06 | 2026-09-07 | 2026-09-08 | 2026-09-19 | 2026-12-08 | 2026-12-09 | 2026-12-08 | 2026-12-09 |
+|---|---|---|---|---|---|---|---|
+| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca` | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
+| `api/pncp` | `consultar_orgao`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 2/2 ok |
+| Banco Central | `ipca` | ok | ok | ok | ok | ok | ok |
 
 Leitura do dia 06: motor íntegro, portal parcialmente fora — sem código
 de retry/timeout que extraia dado de um endpoint que não responde;
