@@ -52,11 +52,17 @@ gh release create vX.Y.Z --title "motor_pncp vX.Y.Z" --notes-file notas.md --lat
 Consumidor instala **sempre por tag**, nunca `master`:
 `pip install "git+https://github.com/devtulio/motor-pncp.git@vX.Y.Z"`.
 
-## 4. Cadência: sob demanda, lote pequeno
+## 4. Cadência: em lote
 
-Cada correção vira o próprio patch assim que passa nos gates. Não
-acumular. Release pequeno e frequente não piora qualidade e faz bug ser
-corrigido mais rápido (Khomh et al.).
+Cada item é um commit local, com testes verdes; o CHANGELOG acumula em
+`## [Não publicado]`. Sem push, tag ou bump por commit. Publica-se o lote
+de uma vez: no fim do dia, com 10 commits locais, ou quando o dono pedir.
+Uma versão por lote: minor se houver funcionalidade nova, patch se só
+correção, major se quebrar o contrato. Só documentação não bumpa e pode
+ir direto para `master`. Os gates da seção 5 rodam uma vez, no último
+commit do lote. Motivo: o CI paga por minuto e uma versão por correção
+estourou a cota. Ciclos curtos continuam bons (Khomh et al.); o que
+muda é agrupar, não esperar.
 
 ## 5. Gates antes de qualquer tag
 
