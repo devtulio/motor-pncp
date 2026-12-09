@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.11.0] — 2026-12-09
+
+### Added
+- `modalidades=None` em `contratacoes` e `contratacoes_do_orgao`: lista de
+  códigos de `MODALIDADES` que restringe o laço (`None` = as 20). Código
+  inválido ou lista vazia levanta `ValueError`. Permite reler só as 14–20
+  sem refazer as 20 (pedido do EX).
+- `Motor.contratacoes_da_uf(uf, inicio, fim, modalidades=None)`: contratações
+  de uma UF inteira pela rota de atualização com `uf` (sem loop por
+  município; marca d'água incremental vale). Conferido ao vivo em 09/12/2026:
+  SP, modalidades 14–20, totais iguais aos da rota de publicação.
+
 ## [1.10.1] — 2026-12-08
 
 ### Fixed

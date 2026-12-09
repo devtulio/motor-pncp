@@ -252,7 +252,22 @@ class Motor:
 
     # ── contratações ─────────────────────────────────────────────────────
 
-    def contratacoes(self, codigo_ibge, inicio: date, fim: date) -> Iterator[Contratacao]:
+    @staticmethod
+    def _modalidades(modalidades):
+        """`None` = as 20 de `MODALIDADES`; senão a lista pedida, validada.
+        Código desconhecido levanta `ValueError` — ignorá-lo em silêncio
+        seria buraco no acervo (falha ≠ ausência)."""
+        if modalidades is None:
+            return dict(MODALIDADES)
+        modalidades = list(modalidades)
+        ruins = [m for m in modalidades if m not in MODALIDADES]
+        if ruins or not modalidades:
+            raise ValueError(f"modalidades inválidas: {ruins or 'lista vazia'} "
+                             f"(válidas: {sorted(MODALIDADES)})")
+        return {m: MODALIDADES[m] for m in modalidades}
+
+    def contratacoes(self, codigo_ibge, inicio: date, fim: date,
+                     modalidades=None) -> Iterator[Contratacao]:
         """Gera `Contratacao` atualizadas de um município, por modalidade e
         janela de datas.
 
@@ -267,11 +282,15 @@ class Motor:
         fica no acervo pra sempre (falha ≠ ausência). Se o disjuntor
         decidir que a fase morreu (muitas falhas seguidas, tempo demais
         sem nenhum sucesso), as consultas restantes nem são tentadas.
+
+        `modalidades`: lista de códigos de `MODALIDADES` para restringir o
+        laço (ex.: reler só as 14–20); `None` = as 20. Código fora da
+        tabela levanta `ValueError`.
         """
         consultas = [(nome, {"dataInicial": amd(a), "dataFinal": amd(b),
                              "codigoModalidadeContratacao": codigo,
                              "codigoMunicipioIbge": codigo_ibge})
-                    for codigo, nome in MODALIDADES.items()
+                    for codigo, nome in self._modalidades(modalidades).items()
                     for a, b in janelas(inicio, fim)]
         yield from self._baixar_com_disjuntor(
             "/v1/contratacoes/atualizacao", consultas, rotulo_fase="Contratações",
@@ -290,8 +309,8 @@ class Motor:
         return self._contar("/v1/contratacoes/atualizacao",
                             {"codigoMunicipioIbge": str(codigo_ibge)}, inicio, fim)
 
-    def contratacoes_do_orgao(self, cnpj, inicio: date,
-                              fim: date) -> Iterator[Contratacao]:
+    def contratacoes_do_orgao(self, cnpj, inicio: date, fim: date,
+                              modalidades=None) -> Iterator[Contratacao]:
         """Gera `Contratacao` de UM órgão (por CNPJ), publicadas na janela.
 
         Para observar um órgão fora do município que você sincroniza — um
@@ -312,15 +331,42 @@ class Motor:
         janela inteira do órgão a cada sincronização** e deixe o seu
         upsert absorver o que mudou. Para um órgão só, o volume costuma
         ser pequeno — confira com `contar_contratacoes_do_orgao`.
+
+        `modalidades`: como em `contratacoes` (`None` = as 20).
         """
         consultas = [(nome, {"dataInicial": amd(a), "dataFinal": amd(b),
                              "codigoModalidadeContratacao": codigo,
                              "cnpj": cnpj})
-                    for codigo, nome in MODALIDADES.items()
+                    for codigo, nome in self._modalidades(modalidades).items()
                     for a, b in janelas(inicio, fim)]
         yield from self._baixar_com_disjuntor(
             "/v1/contratacoes/publicacao", consultas,
             rotulo_fase="Contratações do órgão", tipo=Contratacao, tamanho_pagina=50)
+
+    def contratacoes_da_uf(self, uf, inicio: date, fim: date,
+                           modalidades=None) -> Iterator[Contratacao]:
+        """Gera `Contratacao` atualizadas de uma UF inteira (ex.: "SP"),
+        pela rota de ATUALIZAÇÃO com o filtro `uf` — mesma semântica de
+        `contratacoes` (marca d'água incremental vale), sem o loop por
+        município. Serve para releitura em massa (medido em 09/12/2026:
+        modalidades 14–20 de SP em 3 janelas = 21 consultas, em vez de
+        milhares por município) e para carga inicial de um estado.
+
+        `modalidades`: como em `contratacoes` (`None` = as 20). Mesma
+        resiliência e mesmo erro (repescagem, `PncpErro.consultas_falhas`,
+        `Motor.refazer`). Uma UF com muitos registros pagina muito: para
+        modalidades grandes (ex.: pregão) confira antes o volume.
+        """
+        uf = str(uf).strip().upper()
+        if len(uf) != 2 or not uf.isalpha():
+            raise ValueError(f"UF inválida: {uf!r} (esperado a sigla, ex.: 'SP')")
+        consultas = [(nome, {"dataInicial": amd(a), "dataFinal": amd(b),
+                             "codigoModalidadeContratacao": codigo, "uf": uf})
+                    for codigo, nome in self._modalidades(modalidades).items()
+                    for a, b in janelas(inicio, fim)]
+        yield from self._baixar_com_disjuntor(
+            "/v1/contratacoes/atualizacao", consultas, rotulo_fase=f"Contratações {uf}",
+            tipo=Contratacao, tamanho_pagina=50)
 
     def contar_contratacoes_do_orgao(self, cnpj, inicio: date = DATA_INICIO_PNCP,
                                      fim: date | None = None) -> dict:

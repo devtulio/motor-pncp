@@ -41,7 +41,7 @@ estado adaptativo (bloqueios/sucessos recentes, pacing, dedup de avisos)
 | `evento` | `callable(dict)` opcional (desde 1.10.0): um evento estruturado por acontecimento da coleta, **sem** o agrupamento de avisos do `progresso` — serve de contagem. Ver [Eventos estruturados](#eventos-estruturados). |
 | `base` / `base_pncp` | URLs base — normalmente não precisam mudar; existem pra testes/mocks. |
 
-### `contratacoes(codigo_ibge, inicio, fim) -> Iterator[Contratacao]`
+### `contratacoes(codigo_ibge, inicio, fim, modalidades=None) -> Iterator[Contratacao]`
 
 Contratações atualizadas de um município, por modalidade (20, `MODALIDADES`) e janela de
 até 364 dias. Baixadas em paralelo conforme a saúde do portal.
@@ -78,7 +78,7 @@ Quantas contratações um município tem, sem baixar nenhuma — lê
 `{"total": int, "parcial": bool}`; `parcial=True` quando alguma consulta
 falhou (o total é subestimado, nunca superestimado).
 
-### `contratacoes_do_orgao(cnpj, inicio, fim) -> Iterator[Contratacao]`
+### `contratacoes_do_orgao(cnpj, inicio, fim, modalidades=None) -> Iterator[Contratacao]`
 
 Contratações de **um órgão** (por CNPJ), para observar quem está fora do
 município que você sincroniza — um tribunal de contas, uma secretaria
@@ -104,6 +104,24 @@ print(motor.contar_contratacoes_do_orgao(cnpj))    # {"total": 545, "parcial": F
 for c in motor.contratacoes_do_orgao(cnpj, DATA_INICIO_PNCP, date.today()):
     gravar(c)                                      # upsert: o que mudou é sobrescrito
 ```
+
+### `contratacoes_da_uf(uf, inicio, fim, modalidades=None) -> Iterator[Contratacao]`
+
+Contratações atualizadas de uma UF inteira (`"SP"`), pela rota de
+**atualização** com o filtro `uf` — mesma semântica de `contratacoes`
+(marca d'água incremental vale), sem o loop por município. Mesma
+resiliência e mesmo `PncpErro` (repescagem, `consultas_falhas`,
+`Motor.refazer`). Medido em 09/12/2026: as modalidades 14–20 de SP em
+3 janelas são 21 consultas. Uma UF com muitos registros pagina muito:
+para modalidades grandes (pregão) confira o volume antes. `uf` inválida
+levanta `ValueError`.
+
+### Restringir as modalidades: `modalidades=[...]`
+
+`contratacoes`, `contratacoes_do_orgao` e `contratacoes_da_uf` aceitam
+`modalidades`: lista de códigos de `MODALIDADES` que restringe o laço
+(ex.: reler só as 14–20). `None` (padrão) = as 20. Código fora da tabela
+ou lista vazia levanta `ValueError`: ignorá-lo seria buraco no acervo.
 
 ### `contar_contratacoes_do_orgao(cnpj, inicio=DATA_INICIO_PNCP, fim=None) -> dict`
 
