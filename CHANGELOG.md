@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.10.1] — 2026-12-08
 
 ### Fixed
 - `MODALIDADES` tinha só as 13 da Lei 14.133; o PNCP tem 20 ativas
