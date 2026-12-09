@@ -446,6 +446,13 @@ class Motor:
         raw = self._cliente.get(self._base_pncp, f"/v1/orgaos/{cnpj}", {})
         return Orgao(raw) if raw else None
 
+    def modalidades_ativas(self) -> dict[int, str]:
+        """Tabela viva de modalidades do PNCP (`/v1/modalidades`): código →
+        nome, só as ativas. Serve para conferir se `MODALIDADES` ficou para
+        trás — o motor nunca pede um código que não esteja nela."""
+        raw = self._cliente.get(self._base_pncp, "/v1/modalidades", {})
+        return {m["id"]: m["nome"] for m in raw or [] if m.get("statusAtivo")}
+
     # ── itens e resultados ───────────────────────────────────────────────
 
     def itens_da_compra(self, cnpj, ano, sequencial) -> Iterator[Item]:

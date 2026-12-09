@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `Motor.modalidades_ativas()`: tabela viva de modalidades do PNCP
+  (`/v1/modalidades`, só as ativas). O diagnóstico `python -m motor_pncp`
+  ganhou a fase "modalidades" (host `api/pncp`) que compara a tabela com
+  `MODALIDADES`; divergência reprova (código de saída 1). Fecha o buraco que
+  a 1.10.1 corrigiu à mão: lista de domínio fixa que desatualiza em silêncio.
+- `tests/test_documentacao.py`: guarda que falha se método público, campo de
+  `Config`, export, argumento do CLI ou versão faltarem no MANUAL, README ou
+  CHANGELOG.
+
 ## [1.11.0] — 2026-12-09
 
 ### Added

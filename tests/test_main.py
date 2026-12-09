@@ -3,6 +3,7 @@ o que vale testar é a classificação (ok/FALHA por host, código de
 saída), não as fases, que já têm teste próprio."""
 import pytest
 
+from motor_pncp import MODALIDADES
 from motor_pncp import __main__ as cli
 from motor_pncp.excecoes import PncpErro
 from motor_pncp.tipos import Contratacao, Item
@@ -15,8 +16,9 @@ CONTRATACAO = Contratacao({
 class MotorFake:
     """Portal saudável em api/consulta e BCB; api/pncp configurável."""
 
-    def __init__(self, *, progresso=None, pncp_fora=False):
+    def __init__(self, *, progresso=None, pncp_fora=False, diverge=False):
         self.pncp_fora = pncp_fora
+        self.diverge = diverge
 
     def sonda(self):
         return 0.01
@@ -31,6 +33,9 @@ class MotorFake:
         return iter([])
 
     atas = pca = contratos
+
+    def modalidades_ativas(self):
+        return {c: "x" for c in MODALIDADES} if not self.diverge else {1: "x"}
 
     def consultar_orgao(self, cnpj):
         if self.pncp_fora:
@@ -59,7 +64,8 @@ def test_codigo_de_saida_reflete_falha_por_host(monkeypatch, capsys, pncp_fora, 
     assert cli.main(["3553401", "--dias", "30", "--silencioso"]) == esperado
     saida = capsys.readouterr().out
     assert "api/consulta: 6/6 ok" in saida
-    assert ("api/pncp: 0/2 ok" in saida) is pncp_fora
+    assert ("api/pncp: 1/3 ok" in saida) is pncp_fora
+    assert ("api/pncp: 3/3 ok" in saida) is not pncp_fora
     assert ("0 de 1 concluída" in saida) is pncp_fora
 
 
@@ -67,3 +73,12 @@ def test_help_nao_quebra():
     with pytest.raises(SystemExit) as e:
         cli.main(["--help"])
     assert e.value.code == 0
+
+
+def test_modalidades_divergentes_do_portal_reprovam_o_diagnostico(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "Motor", lambda **kw: MotorFake(diverge=True, **kw))
+    monkeypatch.setattr(cli, "ipca", ipca_fake)
+    assert cli.main(["3553401", "--dias", "30", "--silencioso"]) == 1
+    saida = capsys.readouterr().out
+    assert "MODALIDADES diverge do PNCP" in saida
+    assert "api/pncp: 2/3 ok" in saida

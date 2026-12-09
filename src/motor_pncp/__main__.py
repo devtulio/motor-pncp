@@ -16,7 +16,7 @@ import sys
 import time
 from datetime import date, timedelta
 
-from . import Motor, PncpErro, __version__, ipca
+from . import MODALIDADES, Motor, PncpErro, __version__, ipca
 
 
 def _fase(nome, funcao, mostrar=repr):
@@ -87,6 +87,19 @@ def main(argv=None):
         _, s = _fase("consultar_orgao", lambda: (lambda o: o and (o.razao_social, o.esfera))(
             motor.consultar_orgao(cnpj)))
         pncp.append(s)
+
+    def _modalidades():
+        vivas = motor.modalidades_ativas()
+        faltam = sorted(set(vivas) - set(MODALIDADES))
+        sobram = sorted(set(MODALIDADES) - set(vivas))
+        if faltam or sobram:
+            raise PncpErro(f"MODALIDADES diverge do PNCP: faltam {faltam}, "
+                           f"sobram {sobram} — atualize dominio.py")
+        return len(vivas)
+
+    _, s = _fase("modalidades (tabela viva = MODALIDADES)", _modalidades,
+                 mostrar=lambda n: f"{n} iguais")
+    pncp.append(s)
 
     alvo = [{"orgao_cnpj": c.orgao_cnpj, "ano": c.ano, "sequencial": c.sequencial,
              "id": c.numero_controle} for c in lista[:args.itens]]
