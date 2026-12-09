@@ -305,6 +305,16 @@ from motor_pncp import janelas, amd, num, primeiro, dt
 | `primeiro(item, *chaves)` | Primeiro valor não-nulo entre variantes de grafia de um campo. |
 | `dt(valor)` | String de data/hora do PNCP → `datetime` ciente de fuso (UTC). String sem fuso explícito vira UTC direto — **nunca** passa por horário local. Só precisa disso quem grava num tipo de data/hora real (Postgres, etc.); quem grava como TEXT não precisa. |
 
+### Constantes exportadas
+
+| Constante | Valor / uso |
+|---|---|
+| `MODALIDADES` | `dict` código → nome, as 20 modalidades ativas na tabela de domínio do PNCP (`/v1/modalidades`, conferida em 08/12/2026). É o padrão de `contratacoes*` e o domínio válido de `modalidades=`. Código fora dela nunca é pedido; ao mudar a tabela do PNCP, o teste-guarda acusa. |
+| `DATA_INICIO_PNCP` | `date(2021, 1, 1)` — início padrão das consultas e das contagens. |
+| `DATA_INICIO_PCA` | `date(2021, 4, 1)` — a rota de PCA rejeita datas anteriores; `pca` ajusta sozinho. |
+| `JANELA_MAX_DIAS` | `364` — limite de dias por consulta; `janelas()` fatia por ele. |
+| `BASE` / `BASE_PNCP` | URLs base de `api/consulta` e `api/pncp` (padrão de `Motor(base=, base_pncp=)`). |
+
 ---
 
 ## Diagramas
