@@ -125,7 +125,7 @@ ou lista vazia levanta `ValueError`: ignorá-lo seria buraco no acervo.
 
 ### `modalidades_ativas() -> dict[int, str]`
 
-Tabela viva de modalidades do PNCP (`/v1/modalidades`, host `api/pncp`):
+Desde 1.12.0. Tabela viva de modalidades do PNCP (`/v1/modalidades`, host `api/pncp`):
 código → nome, só as ativas. Existe para conferir se `MODALIDADES` ficou
 para trás: o motor nunca pede um código que não esteja nela, e uma
 modalidade nova do PNCP seria ausência silenciosa. O diagnóstico ao vivo
@@ -785,7 +785,7 @@ python -m motor_pncp <ibge> [--dias N] [--itens N] [--silencioso]
 Roda cada fase do motor contra o PNCP **real**, num município, numa
 janela curta (default 90 dias), e imprime o que respondeu e o que não,
 com tempo por fase. Não grava nada. Sai com código 1 se alguma fase
-falhou — dá pra usar em script.
+falhou — dá pra usar em script. A fase `modalidades` (desde 1.12.0) também reprova quando `MODALIDADES` diverge da tabela viva do PNCP: aí não é o portal que caiu, é o motor que ficou para trás.
 
 Existe pra uma pergunta só, a que toda sessão de integração vai fazer:
 **"o motor quebrou ou o portal caiu?"** Os testes com mock provam a

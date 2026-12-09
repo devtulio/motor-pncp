@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.12.0] — 2026-12-09
 
 ### Added
 - `Motor.modalidades_ativas()`: tabela viva de modalidades do PNCP
