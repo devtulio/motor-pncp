@@ -43,7 +43,7 @@ estado adaptativo (bloqueios/sucessos recentes, pacing, dedup de avisos)
 
 ### `contratacoes(codigo_ibge, inicio, fim) -> Iterator[Contratacao]`
 
-Contratações atualizadas de um município, por modalidade (13) e janela de
+Contratações atualizadas de um município, por modalidade (20, `MODALIDADES`) e janela de
 até 364 dias. Baixadas em paralelo conforme a saúde do portal.
 
 Levanta `PncpErro` se alguma consulta falhar — **o que já foi gerado
