@@ -71,11 +71,31 @@ muda é agrupar, não esperar.
 3. **Mudança de comportamento exige smoke contra o portal real**:
    `PYTHONPATH=src python -m motor_pncp <ibge>` com todas as fases
    verdes (ou a falha explicada como externa). Mock não prova fronteira.
-4. `CHANGELOG.md` com a seção da versão (Added / Changed / Deprecated /
+4. Documentação conferida pelo checklist acima, e `CHANGELOG.md` com a seção da versão (Added / Changed / Deprecated /
    Removed / Fixed / Security), escrita no mesmo commit.
 5. Versão bumpada em **um** lugar: `src/motor_pncp/__init__.py`
    (`pyproject.toml` lê de lá).
 6. Push, CI verde, aí a tag. Nunca tag antes do CI.
+
+### Checklist de documentação por tipo de mudança
+
+A guarda `tests/test_documentacao.py` só confere que o nome **aparece**; não
+confere que o texto continua **verdadeiro**. Por isso, antes do commit (e de
+novo na auditoria que precede a tag), abra cada item que a mudança toca e
+`grep` o MANUAL pelos termos do comportamento antigo:
+
+| Mudou | Abrir e conferir |
+|---|---|
+| Campo de `Config` ou limiar | tabela de `Config` (linha do campo **e** das linhas vizinhas que o citam, ex.: `sem_sucesso_limite`), seção "Limites do PNCP", docstring, CHANGELOG |
+| Ritmo, espera, retry ou disjuntor | seção do próprio mecanismo, "O disjuntor não é um circuit breaker", "Disjuntor: falha ≠ ausência", README (lista de ritmo), diagrama `requisicao` e `fronteira` (um nó que deixou de ser verdade conta) |
+| Método público novo ou alterado | seção do método, README (cobertura), tabela do diagnóstico e de smoke |
+| Evento ou texto de `progresso` | tabela "Eventos estruturados", README |
+| Correção que muda o que um texto afirma | `grep` pelos termos antigos no MANUAL e no README; cada ocorrência é aberta, não só a primeira |
+| Qualquer versão | CHANGELOG, pin do README, tabela de smoke do MANUAL |
+
+Pergunta final, em toda release: *o que um leitor novo não acharia, ou
+acharia errado, depois desta mudança?* (Falhou na 1.13.1: a linha de
+`sem_sucesso_limite` só foi corrigida depois da tag, a pedido.)
 
 ## 6. Depreciação
 
