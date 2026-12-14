@@ -89,6 +89,17 @@ class Adaptativo:
         return cfg.tentativas_curtas if taxa >= cfg.taxa_tregua else cfg.tentativas_padrao
 
 
+# Segundos que o processo passou esperando a manutenção do PNCP (4h–5h). O
+# Disjuntor os desconta do "tempo sem sucesso": nada foi perguntado ali, e
+# sem isso 5 falhas às 5h desistiriam da fase por uma hora que não foi do portal.
+_manutencao_s = 0.0
+
+
+def registrar_manutencao(segundos):
+    global _manutencao_s
+    _manutencao_s += segundos
+
+
 class Disjuntor:
     """Decide quando desistir de uma FASE inteira — não de uma requisição.
 
@@ -102,11 +113,20 @@ class Disjuntor:
     def __init__(self, config: Config = Config()):
         self._config = config
         self.seguidas = 0
+        self._recomecar()
+
+    def _recomecar(self):
         self.desde = time.monotonic()  # último sucesso (ou início da fase)
+        self._manutencao0 = _manutencao_s
+
+    def _mudo_s(self):
+        """Segundos sem sucesso, sem contar a espera da manutenção."""
+        esperado = _manutencao_s - self._manutencao0
+        return max(0.0, time.monotonic() - self.desde - esperado)
 
     def sucesso(self):
         self.seguidas = 0
-        self.desde = time.monotonic()
+        self._recomecar()
 
     def falha(self):
         """True quando é hora de desistir da fase.
@@ -121,12 +141,12 @@ class Disjuntor:
         if self.seguidas >= self._config.falhas_seguidas_teto:
             return True
         return (self.seguidas >= self._config.falhas_consecutivas_limite
-                and time.monotonic() - self.desde >= self._config.sem_sucesso_limite)
+                and self._mudo_s() >= self._config.sem_sucesso_limite)
 
     @property
     def mudo_ha(self):
         """Minutos desde o último sucesso (ou desde o início da fase)."""
-        return round((time.monotonic() - self.desde) / 60)
+        return round(self._mudo_s() / 60)
 
 
 class Dedup:

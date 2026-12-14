@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- A espera da manutenção (4h–5h, `esperar_manutencao`) valia para todo host:
+  `ipca()` (Banco Central, que não está em manutenção) também dormia até as
+  5h. Agora só as requisições ao PNCP esperam.
+- O relógio do disjuntor não descontava a espera: às 5h os 600 s sem sucesso
+  já tinham vencido e 5 falhas seguidas derrubavam a fase de uma vez, com
+  `mudo_min` dizendo «60 min sem resposta boa» sem que nada tivesse sido
+  perguntado. A espera da manutenção deixa de contar como tempo sem sucesso.
+  (Achados na revisão do EX, 14/12/2026.)
+
 ## [1.13.0] — 2026-12-14
 
 ### Added

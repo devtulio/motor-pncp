@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from . import _ritmo
-from ._resiliencia import Dedup
+from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
 from .excecoes import ItensIndisponiveis, PncpErro, SyncCancelado
 
@@ -38,6 +38,11 @@ def _segundos_de_manutencao(agora=None):
         return 0.0
     fim = agora.replace(hour=5, minute=0, second=0, microsecond=0)
     return (fim - agora).total_seconds()
+
+
+def _do_pncp(url_base):
+    """A manutenção das 4h às 5h é do PNCP; o BCB (IPCA) segue no ar."""
+    return urllib.parse.urlsplit(url_base).hostname == "pncp.gov.br"
 
 
 USER_AGENT_PADRAO = "motor-pncp/0.1 (coleta de contratacoes; open-source)"
@@ -194,6 +199,7 @@ class Cliente:
             "manutencao", "manutenção do PNCP (4h–5h): aguardando até as 5h")
         self.emitir("manutencao", espera_s=round(espera))
         self._dormir(espera)
+        registrar_manutencao(espera)
 
     def _timeout(self, tentativa):
         timeouts = self._config.timeouts
@@ -314,7 +320,8 @@ class Cliente:
                 # intervalo por HOST, valendo entre threads e (com ritmo
                 # compartilhado) entre processos — o PNCP limita por IP; e
                 # se um 429 abriu bloqueio, espera ele acabar
-                self._aguardar_manutencao()
+                if _do_pncp(url_base):
+                    self._aguardar_manutencao()
                 self._ritmo.aguardar(_ritmo.chave_do_host(url_base),
                                      self._intervalo(url_base), self._dormir)
             inicio = time.monotonic()

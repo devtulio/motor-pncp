@@ -234,7 +234,7 @@ medidos contra o PNCP real como default.
 | `intervalo_min` | `1.1` (s) | Intervalo mínimo entre requisições ao mesmo host, exceto a API de Consulta. Vale entre threads e, com `ritmo_compartilhado`, entre processos. |
 | `intervalo_consulta` | `3.0` (s) | Intervalo mínimo na API de Consulta (`/api/consulta`), que tem limites mais apertados (mapa abaixo). |
 | `bloqueio_429` | `40` (s) | Espera depois de um HTTP 429 sem `Retry-After`; vale para todo processo que compartilha o ritmo. |
-| `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição (acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. `False` desliga. |
+| `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição **ao PNCP** (o Banco Central do `ipca` não espera; acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. a espera não conta como tempo sem sucesso do disjuntor. `False` desliga. |
 | `ritmo_compartilhado` | `True` | Coordena intervalo e bloqueio entre processos da mesma máquina, por arquivo em `~/.motor_pncp/`. |
 | `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
