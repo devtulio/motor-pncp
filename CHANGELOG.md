@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `Config.esperar_manutencao` (padrão `True`): entre 4h e 5h, horário de
+  Brasília, o PNCP está em manutenção (resposta oficial do MGI ao pedido de
+  acesso à informação, SEI 66339129). O motor dorme até as 5h antes de cada
+  requisição com pacing, avisa no `progresso` e emite o evento `manutencao`
+  (`espera_s`), em vez de gastar tentativas e registrar falha. `sonda()` não
+  espera. Pedido do EX.
+
+### Changed
+- Docstrings de `intervalo_consulta` e `bloqueio_429` citam a fonte oficial
+  (SEI 66339129, 10/12/2026), que confirma o mapa de limites de 24/11/2026.
+
 ## [1.12.0] — 2026-12-09
 
 ### Added

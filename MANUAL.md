@@ -234,6 +234,7 @@ medidos contra o PNCP real como default.
 | `intervalo_min` | `1.1` (s) | Intervalo mínimo entre requisições ao mesmo host, exceto a API de Consulta. Vale entre threads e, com `ritmo_compartilhado`, entre processos. |
 | `intervalo_consulta` | `3.0` (s) | Intervalo mínimo na API de Consulta (`/api/consulta`), que tem limites mais apertados (mapa abaixo). |
 | `bloqueio_429` | `40` (s) | Espera depois de um HTTP 429 sem `Retry-After`; vale para todo processo que compartilha o ritmo. |
+| `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição (acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. `False` desliga. |
 | `ritmo_compartilhado` | `True` | Coordena intervalo e bloqueio entre processos da mesma máquina, por arquivo em `~/.motor_pncp/`. |
 | `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
@@ -550,6 +551,7 @@ execução e contagem.
 |---|---|---|
 | `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas) |
 | `tentativa` | Uma requisição falhou e vai ser repetida | `caminho`, `rotulo` (`None` em chamada avulsa, ex. `itens_da_compra`), `pagina`, `n`, `max` (teto daquela chamada: 5 padrão, 2 com escada curta, no 422 e no 429), `causa` (a mesma chave do log `DEBUG`: `http503`, `rede:TimeoutError`…), `espera_s` |
+| `manutencao` | Desde 1.13.0. O motor vai esperar a janela de manutenção do PNCP (4h–5h, Brasília) terminar antes de pedir | `espera_s` (segundos até as 5h) |
 | `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |
 | `repescagem` | A fase vai repetir as consultas que falharam | `rotulo_fase`, `pendentes`, `pausa_s` |
 | `disjuntor` | O disjuntor desistiu da fase | `rotulo_fase`, `mensagem` (o texto do `PncpErro`), `seguidas`, `mudo_min`, `pendentes` |

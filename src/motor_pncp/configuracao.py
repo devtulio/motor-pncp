@@ -61,14 +61,26 @@ class Config:
       `/v1/pca/usuario` e `/v1/pca/atualizacao`.
 
     Um intervalo só para o host inteiro: 3 s cabe na classe mais
-    restrita. O PNCP não recomenda horário nem frequência única."""
+    restrita. O PNCP não recomenda horário nem frequência única (só a
+    manutenção diária das 4h às 5h, ver `esperar_manutencao`).
+
+    Fonte: resposta oficial do MGI ao pedido de acesso à informação, SEI
+    66339129, de 10/12/2026 (confirma o mapa de 24/11/2026)."""
 
     bloqueio_429: float = 40
     """Segundos de espera depois de um HTTP 429 sem `Retry-After` (o PNCP
     não manda o header). É o maior bloqueio que o PNCP informou (40 s
     na classe 5 req/15 s; 20 s nas de 5 req/5 s; 5 s na Integração); repetir
     antes disso cai dentro do bloqueio e conta como novo excesso. Vale
-    para todo processo que compartilha o ritmo."""
+    para todo processo que compartilha o ritmo. Fonte: resposta do MGI,
+    SEI 66339129, de 10/12/2026."""
+
+    esperar_manutencao: bool = True
+    """Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção
+    (resposta oficial do MGI, SEI 66339129, código verificador 66339129,
+    CRC D9067EDD): com isto ligado, o motor dorme até as 5h antes de cada
+    requisição em vez de gastar tentativas e registrar falha. `False`
+    desliga a espera."""
 
     ritmo_compartilhado: bool = True
     """Coordena o intervalo e o bloqueio de 429 entre PROCESSOS da mesma

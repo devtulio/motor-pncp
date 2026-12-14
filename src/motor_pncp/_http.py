@@ -17,13 +17,28 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from . import _ritmo
 from ._resiliencia import Dedup
 from .configuracao import Config
 from .excecoes import ItensIndisponiveis, PncpErro, SyncCancelado
+
+# Janela diária de manutenção do PNCP: 4h às 5h, horário de Brasília (resposta
+# oficial do MGI, SEI 66339129). UTC-3 fixo, sem tzdata: o Brasil não tem
+# horário de verão desde 2019 (shortcut: se voltar, trocar por zoneinfo).
+_BRASILIA = timezone(timedelta(hours=-3))
+
+
+def _segundos_de_manutencao(agora=None):
+    """Segundos até as 5h se `agora` cai entre 4h e 5h (Brasília); senão 0."""
+    agora = (agora or datetime.now(_BRASILIA)).astimezone(_BRASILIA)
+    if not 4 <= agora.hour < 5:
+        return 0.0
+    fim = agora.replace(hour=5, minute=0, second=0, microsecond=0)
+    return (fim - agora).total_seconds()
+
 
 USER_AGENT_PADRAO = "motor-pncp/0.1 (coleta de contratacoes; open-source)"
 
@@ -169,6 +184,17 @@ class Cliente:
             return self._config.intervalo_consulta
         return self._config.intervalo_min
 
+    def _aguardar_manutencao(self):
+        """Dentro da janela de manutenção do PNCP, dorme até as 5h (acorda
+        se `cancelado`). Falha ali não é dado ausente: nem tenta."""
+        espera = _segundos_de_manutencao() if self._config.esperar_manutencao else 0
+        if espera <= 0:
+            return
+        self._avisar_causa_recorrente(
+            "manutencao", "manutenção do PNCP (4h–5h): aguardando até as 5h")
+        self.emitir("manutencao", espera_s=round(espera))
+        self._dormir(espera)
+
     def _timeout(self, tentativa):
         timeouts = self._config.timeouts
         return timeouts[min(tentativa, len(timeouts) - 1)]
@@ -288,6 +314,7 @@ class Cliente:
                 # intervalo por HOST, valendo entre threads e (com ritmo
                 # compartilhado) entre processos — o PNCP limita por IP; e
                 # se um 429 abriu bloqueio, espera ele acabar
+                self._aguardar_manutencao()
                 self._ritmo.aguardar(_ritmo.chave_do_host(url_base),
                                      self._intervalo(url_base), self._dormir)
             inicio = time.monotonic()
