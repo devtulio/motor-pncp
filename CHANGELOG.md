@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.13.0] — 2026-12-14
 
 ### Added
 - `Config.esperar_manutencao` (padrão `True`): entre 4h e 5h, horário de
