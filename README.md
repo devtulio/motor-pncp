@@ -140,8 +140,9 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
   entre dezenas é repetida sozinha e, se persistir, é nomeada no erro
   (`consultas_falhas`) pra ser refeita sozinha (`refazer`).
 - **Ritmo de quem pede licença.** Sem paralelismo, intervalo por host,
-  pausa inteira no 429 e coordenação entre processos da mesma máquina —
-  o que o PNCP pediu, porque o limite dele é por IP.
+  pausa inteira no 429, espera da manutenção diária do PNCP (4h–5h) e
+  coordenação entre processos da mesma máquina — o que o PNCP pediu,
+  porque o limite dele é por IP.
 - **Nunca ficar mudo.** Toda espera de retry avisa (`progresso`), com
   avisos da mesma causa agrupados por janela pra não inundar; para contar,
   o callback `evento` traz cada tentativa e cada consulta, sem agrupar.

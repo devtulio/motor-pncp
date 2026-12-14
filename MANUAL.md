@@ -253,7 +253,16 @@ usa um intervalo por host, que cabe na classe mais restrita de cada um:
 | Consulta: `/v1/contratacoes/proposta`, `/v1/contratacoes/atualizacao`, `/v1/atas`, `/v1/atas/atualizacao`, `/v1/contratos`, `/v1/contratos/atualizacao`, `/v1/pca/`, `/v1/pca/usuario`, `/v1/pca/atualizacao` | 5 req / 5 s | 20 s |
 | Integração (itens, resultados) | 150 req / 10 s | 5 s |
 
-O PNCP não recomenda horário nem frequência única, e não tem carga em
+**Medido em 14/12/2026:** a rota `/v1/atas/atualizacao`, que o mapa põe na
+classe de 5 req / 5 s, devolveu 429 na 8ª chamada espaçada de 1,5 s (7
+respostas 200 antes; no máximo 4 chamadas em qualquer 5 s) — ela se
+comportou como 5 req / 15 s ou como balde único do host. Por isso o motor
+mantém 3 s para o host inteiro e **não** separa o ritmo por rota.
+
+O PNCP não recomenda horário nem frequência única para coleta volumosa,
+mas tem **manutenção diária das 4h às 5h** (horário de Brasília; resposta
+oficial do MGI, SEI 66339129, 10/12/2026): nesse intervalo o motor espera
+até as 5h em vez de falhar (`esperar_manutencao`). Ele não tem carga em
 massa nem feed de mudanças: para acompanhar alterações, releia a janela
 desde a última coleta e use `data_atualizacao_global`.
 
