@@ -5175,13 +5175,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <!-- Edge paths -->
         <path data-edge-from="classifica" data-edge-to="leitura_404" data-edge-label="404" data-edge-key="0" data-edge-id="e-404" data-composition-points="789.2,269;789.2,290;875.2,290;875.2,367;859.2,367" d="M 789.2 269 L 789.2 290 L 875.2 290 L 875.2 367 L 859.2 367" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="classifica" data-edge-to="pncp_erro" data-edge-label="4xx ou esgotou" data-edge-key="1" data-edge-id="e-desiste" data-composition-points="789.2,217;789.2,201;1014.4000000000001,201;1014.4000000000001,217" d="M 789.2 217 L 789.2 201 L 1014.4000000000001 201 L 1014.4000000000001 217" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="pacing" data-edge-to="urlopen" data-edge-key="2" data-edge-id="e-dispara" data-composition-points="595.6,119;719.2,119" d="M 595.6 119 L 719.2 119" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="pacing" data-edge-to="urlopen" data-edge-key="2" data-edge-id="e-dispara" data-composition-points="610.6,119;719.2,119" d="M 610.6 119 L 719.2 119" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="transitoria" data-edge-to="espera" data-edge-label="restam tentativas" data-edge-key="3" data-edge-id="e-dorme" data-composition-points="455.6,243;356,243" d="M 455.6 243 L 356 243" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="urlopen" data-edge-to="classifica" data-edge-label="HTTPError · rede · não-JSON" data-edge-key="4" data-edge-id="e-falhou" data-composition-points="859.2,119;875.2,119;875.2,166;789.2,166;789.2,217" d="M 859.2 119 L 875.2 119 L 875.2 166 L 789.2 166 L 789.2 217" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
         <path data-edge-from="chamada" data-edge-to="cancelado" data-edge-key="5" data-edge-id="e-inicio" data-composition-points="188,119;216,119" d="M 188 119 L 216 119" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="urlopen" data-edge-to="resposta" data-edge-key="6" data-edge-id="e-ok" data-composition-points="859.2,119;944.4000000000001,119" d="M 859.2 119 L 944.4000000000001 119" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="cancelado" data-edge-to="sync_cancelado" data-edge-label="acionado" data-edge-key="7" data-edge-id="e-parar" data-composition-points="286,145;286,166;204,166;204,243;188,243" d="M 286 145 L 286 166 L 204 166 L 204 243 L 188 243" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="cancelado" data-edge-to="pacing" data-edge-label="não" data-edge-key="8" data-edge-id="e-segue" data-composition-points="356,119;455.6,119" d="M 356 119 L 455.6 119" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="cancelado" data-edge-to="pacing" data-edge-label="não" data-edge-key="8" data-edge-id="e-segue" data-composition-points="356,119;440.6,119" d="M 356 119 L 440.6 119" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="classifica" data-edge-to="transitoria" data-edge-label="429 · 5xx · 422 · rede" data-edge-key="9" data-edge-id="e-transitoria" data-composition-points="719.2,243;595.6,243" d="M 719.2 243 L 595.6 243" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <path data-edge-from="espera" data-edge-to="cancelado" data-edge-label="nova tentativa" data-edge-key="10" data-edge-id="e-volta" data-composition-points="286,217;286,145" d="M 286 217 L 286 145" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
 
@@ -5212,15 +5212,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text data-detail="context" x="286" y="131" class="t-muted" font-size="8" text-anchor="middle">Event, a cada tentativa</text>
         </g>
 
-        <g id="node-pacing" data-node-id="pacing" data-node-label="Pacing" tabindex="0" role="button" aria-label="Focus Pacing, por host · entre processos, Tentativa" aria-pressed="false" data-node-kind="backend" data-node-sublabel="por host · entre processos" data-node-context="Tentativa">
-          <title>Pacing · por host · entre processos · Tentativa</title>
-          <rect x="455.6" y="93" width="140" height="52" rx="6" class="c-mask"/>
-          <rect x="455.6" y="93" width="140" height="52" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(461.6 99) scale(0.6875)">
+        <g id="node-pacing" data-node-id="pacing" data-node-label="Manutenção e pacing" tabindex="0" role="button" aria-label="Focus Manutenção e pacing, espera 4h–5h · por host, Tentativa" aria-pressed="false" data-node-kind="backend" data-node-sublabel="espera 4h–5h · por host" data-node-context="Tentativa">
+          <title>Manutenção e pacing · espera 4h–5h · por host · Tentativa</title>
+          <rect x="440.6" y="93" width="170" height="52" rx="6" class="c-mask"/>
+          <rect x="440.6" y="93" width="170" height="52" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(446.6 99) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="525.6" y="114" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pacing</text>
-          <text data-detail="context" x="525.6" y="131" class="t-muted" font-size="8" text-anchor="middle">por host · entre processos</text>
+          <text data-node-label="" data-detail-anchor="" x="525.6" y="114" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Manutenção e pacing</text>
+          <text data-detail="context" x="525.6" y="131" class="t-muted" font-size="8" text-anchor="middle">espera 4h–5h · por host</text>
         </g>
 
         <g id="node-urlopen" data-node-id="urlopen" data-node-label="urlopen" tabindex="0" role="button" aria-label="Focus urlopen, timeout 30 → 90 s, Tentativa" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="timeout 30 → 90 s" data-node-context="Tentativa">
@@ -5346,8 +5346,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text x="245" y="156" class="t-security" font-size="8" text-anchor="middle">acionado</text>
         </g>
         <g data-detail="context" data-edge-from="cancelado" data-edge-to="pacing" data-edge-label="não" data-edge-key="8" data-edge-id="e-segue">
-          <rect x="390.8" y="99" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="405.8" y="109" class="t-muted" font-size="8" text-anchor="middle">não</text>
+          <rect x="383.3" y="99" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="398.3" y="109" class="t-muted" font-size="8" text-anchor="middle">não</text>
         </g>
         <g data-detail="context" data-edge-from="classifica" data-edge-to="transitoria" data-edge-label="429 · 5xx · 422 · rede" data-edge-key="9" data-edge-id="e-transitoria">
           <rect x="599.6000000000001" y="223" width="115.6" height="14" rx="3" class="c-mask"/>

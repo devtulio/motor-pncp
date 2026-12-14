@@ -77,9 +77,9 @@
       "lane": "tentativa",
       "col": 2,
       "type": "backend",
-      "label": "Pacing",
-      "sublabel": "por host · entre processos",
-      "width": 140
+      "label": "Manutenção e pacing",
+      "sublabel": "espera 4h–5h · por host",
+      "width": 170
     },
     {
       "id": "urlopen",
