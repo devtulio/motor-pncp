@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.13.1] — 2026-12-14
 
 ### Fixed
 - A espera da manutenção (4h–5h, `esperar_manutencao`) valia para todo host:
