@@ -239,7 +239,7 @@ medidos contra o PNCP real como default.
 | `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
 | `falhas_consecutivas_limite` | `5` | Falhas seguidas a partir das quais o disjuntor passa a olhar o tempo sem sucesso. |
-| `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). |
+| `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
 | `falhas_seguidas_teto` | `40` | Teto absoluto: desiste mesmo com o relógio aberto. Cobre a falha barata (escada curta durante storm), em que só o tempo deixaria mastigar a fila inteira. |
 | `repescagem_pausa` | `45` (s) | Espera antes de repetir, uma única vez, as consultas que falharam numa fase em lote. Só corre quando houve falha. |
 | `janela_operacional` | `300` (s) | Avisos de retry da mesma causa ficam agrupados dentro desta janela. |
