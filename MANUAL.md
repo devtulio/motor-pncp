@@ -566,7 +566,7 @@ execução e contagem.
 
 | `tipo` | Quando | Campos |
 |---|---|---|
-| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas) |
+| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas), `dividida` (desde 1.14.0: `True` quando a consulta estourou o tempo e foi trocada por duas metades; nesse caso `erro` vem `None`) |
 | `tentativa` | Uma requisição falhou e vai ser repetida | `caminho`, `rotulo` (`None` em chamada avulsa, ex. `itens_da_compra`), `pagina`, `n`, `max` (teto daquela chamada: 5 padrão, 2 com escada curta, no 422 e no 429), `causa` (a mesma chave do log `DEBUG`: `http503`, `rede:TimeoutError`…), `espera_s` |
 | `manutencao` | Desde 1.13.0. O motor vai esperar a janela de manutenção do PNCP (4h–5h, Brasília) terminar antes de pedir | `espera_s` (segundos até as 5h) |
 | `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |
@@ -623,13 +623,22 @@ do portal — repetir a mesma janela só gasta outros ~51 s de servidor. Por
 isso, nessas três rotas o motor não repete esse caso:
 
 1. a consulta que levanta `EstouroDeTempo` (500 de pelo menos
-   `corte_lento_s`, ou tempo de espera esgotado) é trocada por **duas
-   metades** da mesma janela, que cobrem exatamente o mesmo período;
+   `corte_lento_s`, ou **prazo de leitura esgotado** — o servidor recebeu o
+   pedido e não respondeu a tempo; tempo esgotado ao *conectar* é rede e não
+   divide) é trocada por **duas metades** da mesma janela, que cobrem
+   exatamente o mesmo período. Com os prazos padrão (`timeouts` = 30, 45, 60…
+   s) o primeiro prazo de 30 s costuma estourar antes do 500 de ~51 s, então
+   a divisão começa aos 30 s; `corte_lento_s` só pesa se você aumentar os
+   prazos;
 2. cada metade pode se dividir de novo, até 1 dia;
-3. a divisão **não conta como falha** para o disjuntor e emite o evento
-   `janela_dividida`;
-4. uma janela de **1 dia** que ainda estoura é falha comum (repescagem,
-   `consultas_falhas`, `refazer`). Se só sobrarem falhas desse tipo, o erro
+3. cada divisão emite o evento `janela_dividida` (e o `consulta_fim` da
+   consulta dividida vem com `dividida=True` e `erro=None`) e **conta no
+   disjuntor**: com o portal travado a fase desiste cedo em vez de consultar
+   a árvore inteira de janelas;
+4. uma janela de **1 dia** não se divide: segue a escada normal de tentativas
+   e prazos e, se ainda estoura, é falha comum (repescagem,
+   `consultas_falhas`, `refazer`; o `refazer` também divide as janelas
+   maiores). Se só sobrarem falhas desse tipo, o erro
    final é `EstouroDeTempo` (subclasse de `PncpErro`): sua repescagem pode
    tratá-lo à parte, sem refazer a divisão inteira.
 

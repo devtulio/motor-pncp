@@ -22,8 +22,9 @@ class EstouroDeTempo(PncpErro):
     """O servidor estourou o tempo de uma consulta por janela de datas.
 
     Levantada (sem repetir a mesma chamada) pelas rotas `/atualizacao`
-    por CNPJ quando o PNCP responde HTTP 500 depois de
-    `Config.corte_lento_s` ou quando a chamada esgota o tempo de espera:
+    por CNPJ, em janela de mais de 1 dia, quando o PNCP responde HTTP 500
+    depois de `Config.corte_lento_s` ou quando o prazo de leitura da
+    chamada esgota (o servidor recebeu o pedido e não respondeu a tempo):
     medido em 17/12/2026, esse 500 é o corte de ~51 s do servidor, e
     repetir a MESMA janela só gasta outros ~51 s (a resposta de erro não
     entra no cache do portal). O `Motor` trata este erro dividindo a

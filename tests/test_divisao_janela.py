@@ -16,6 +16,8 @@ from motor_pncp.tipos import Contrato
 PNCP = "https://pncp.gov.br/api/consulta"
 ROTA = "/v1/contratos/atualizacao"
 CHAVES = ("dataInicial", "dataFinal")
+SEMANA = {"dataInicial": "20261210", "dataFinal": "20261216"}
+UM_DIA = {"dataInicial": "20261216", "dataFinal": "20261216"}
 
 
 def http500():
@@ -50,13 +52,13 @@ def test_janela_de_um_dia_nao_divide():
 def test_500_lento_na_rota_dividida_levanta_estouro_sem_repetir(urlopen_fake):
     urlopen_fake.append(http500())  # só uma resposta programada: repetir falharia o teste
     with pytest.raises(EstouroDeTempo):
-        cliente(corte_lento_s=0).get(PNCP, ROTA, {}, modo_404="retry")
+        cliente(corte_lento_s=0).get(PNCP, ROTA, SEMANA, modo_404="retry")
 
 
 def test_500_rapido_continua_sendo_repetido(urlopen_fake):
     urlopen_fake.extend([http500(), http500(), http500(), http500(), http500()])
     with pytest.raises(PncpErro) as e:
-        cliente(corte_lento_s=999).get(PNCP, ROTA, {}, tentativas=5)
+        cliente(corte_lento_s=999).get(PNCP, ROTA, SEMANA, tentativas=5)
     assert not isinstance(e.value, EstouroDeTempo)
     assert not urlopen_fake  # gastou as 5 tentativas
 
@@ -64,7 +66,7 @@ def test_500_rapido_continua_sendo_repetido(urlopen_fake):
 def test_dividir_janelas_false_mantem_o_comportamento_antigo(urlopen_fake):
     urlopen_fake.extend([http500(), http500()])
     with pytest.raises(PncpErro) as e:
-        cliente(corte_lento_s=0, dividir_janelas=False).get(PNCP, ROTA, {}, tentativas=2)
+        cliente(corte_lento_s=0, dividir_janelas=False).get(PNCP, ROTA, SEMANA, tentativas=2)
     assert not isinstance(e.value, EstouroDeTempo)
     assert not urlopen_fake
 
@@ -72,15 +74,50 @@ def test_dividir_janelas_false_mantem_o_comportamento_antigo(urlopen_fake):
 def test_500_lento_em_outra_rota_continua_sendo_repetido(urlopen_fake):
     urlopen_fake.extend([http500(), http500()])
     with pytest.raises(PncpErro) as e:
-        cliente(corte_lento_s=0).get(PNCP, "/v1/contratos", {}, tentativas=2)
+        cliente(corte_lento_s=0).get(PNCP, "/v1/contratos", SEMANA, tentativas=2)
     assert not isinstance(e.value, EstouroDeTempo)
     assert not urlopen_fake
 
 
-def test_tempo_esgotado_na_rota_dividida_tambem_vira_estouro(urlopen_fake):
+def test_tempo_esgotado_na_leitura_tambem_vira_estouro(urlopen_fake):
     urlopen_fake.append(TimeoutError("timed out"))
     with pytest.raises(EstouroDeTempo):
-        cliente().get(PNCP, ROTA, {}, modo_404="retry")
+        cliente().get(PNCP, ROTA, SEMANA, modo_404="retry")
+
+
+def test_janela_de_um_dia_segue_a_escada_normal_de_tentativas(urlopen_fake):
+    # sem o que dividir, 500 lento e timeout seguem o retry de sempre
+    urlopen_fake.extend([TimeoutError("timed out"), http500(), http500()])
+    with pytest.raises(PncpErro) as e:
+        cliente(corte_lento_s=0).get(PNCP, ROTA, UM_DIA, tentativas=3)
+    assert not isinstance(e.value, EstouroDeTempo)
+    assert not urlopen_fake  # as 3 tentativas foram gastas
+
+
+def test_timeout_de_conexao_nao_divide_a_janela(urlopen_fake):
+    # tempo esgotado ao CONECTAR chega embrulhado em URLError: é rede/WAF
+    urlopen_fake.extend([urllib.error.URLError(TimeoutError("timed out"))] * 2)
+    with pytest.raises(PncpErro) as e:
+        cliente().get(PNCP, ROTA, SEMANA, tentativas=2)
+    assert not isinstance(e.value, EstouroDeTempo)
+    assert not urlopen_fake
+
+
+def test_janela_de_30s_responde_em_40s_na_folha_usando_o_prazo_maior(urlopen_fake):
+    # regressão da revisão: o 1º prazo (30 s) não pode condenar a folha de 1 dia
+    prazos = []
+
+    def fake(req, timeout=None):
+        prazos.append(timeout)
+        if timeout < 40:
+            raise TimeoutError("timed out")
+        from conftest import resposta_json
+        return resposta_json({"data": [], "paginasRestantes": 0})
+
+    import urllib.request
+    urllib.request.urlopen = fake  # urlopen_fake restaura no fim do teste
+    cliente().get(PNCP, ROTA, UM_DIA, tentativas=5)
+    assert prazos[:2] == [30, 45]
 
 
 # ── Motor: divisão ───────────────────────────────────────────────────────
@@ -119,13 +156,66 @@ def test_janela_que_estoura_e_dividida_e_nenhum_dia_se_perde(monkeypatch):
     assert not [e for e in eventos if e["tipo"] in ("repescagem", "disjuntor")]
 
 
-def test_divisao_nao_conta_como_falha_para_o_disjuntor(monkeypatch):
-    # limite de 1 dia: 350 → ... → 1 dia, centenas de estouros; com
-    # falhas_seguidas_teto=3 o disjuntor teria parado a fase se contasse
+def test_portal_travado_para_no_disjuntor_sem_consultar_a_arvore_inteira(monkeypatch):
+    # todo pedido estoura o tempo: sem a divisão contar no disjuntor, 1 ano
+    # viraria ~325 pedidos antes de desistir (achado da revisão adversarial)
     chamadas = []
-    monkeypatch.setattr(Cliente, "baixar", baixar_com_limite(1, chamadas))
-    m = Motor(config=Config(falhas_seguidas_teto=3, falhas_consecutivas_limite=2))
-    assert len(list(m.contratos("1", date(2026, 1, 1), date(2026, 3, 11)))) == 70
+    monkeypatch.setattr(Cliente, "baixar", baixar_com_limite(0, chamadas))
+    eventos = []
+    m = Motor(config=Config(falhas_seguidas_teto=6), evento=eventos.append)
+    with pytest.raises(PncpErro):
+        list(m.contratos("1", date(2026, 1, 1), date(2026, 12, 16)))
+    assert len(chamadas) <= 12
+    assert any(e["tipo"] == "disjuntor" for e in eventos)
+
+
+def test_divisao_que_acaba_dando_certo_nao_para_o_disjuntor(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(Cliente, "baixar", baixar_com_limite(45, chamadas))
+    eventos = []
+    m = Motor(evento=eventos.append)  # limites padrão
+    assert len(list(m.contratos("1", date(2026, 1, 1), date(2026, 12, 16)))) == 350
+    assert not [e for e in eventos if e["tipo"] == "disjuntor"]
+
+
+def test_consulta_dividida_nao_aparece_como_falha_nos_eventos(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(Cliente, "baixar", baixar_com_limite(40, chamadas))
+    eventos = []
+    list(Motor(evento=eventos.append).contratos("1", date(2026, 1, 1), date(2026, 3, 1)))
+    fins = [e for e in eventos if e["tipo"] == "consulta_fim"]
+    divididas = [e for e in fins if e["dividida"]]
+    assert divididas and all(e["erro"] is None for e in divididas)
+    assert all(e["erro"] is None for e in fins)
+
+
+def test_refazer_tambem_divide_a_janela(monkeypatch):
+    # a 1ª rodada falha com erro comum; no `refazer` a janela estoura e tem de
+    # ser dividida (achado da revisão: o `refazer` não levava `dividir`)
+    estado = {"refazendo": False}
+    chamadas = []
+
+    def fake(self, url_base, caminho, consultas, tamanho_pagina, **_):
+        for rotulo, p in consultas:
+            if not estado["refazendo"]:
+                yield rotulo, [], PncpErro("HTTP 503"), {}
+                continue
+            a = datetime.strptime(p["dataInicial"], "%Y%m%d").date()
+            b = datetime.strptime(p["dataFinal"], "%Y%m%d").date()
+            dias = (b - a).days + 1
+            chamadas.append(dias)
+            if dias > 5:
+                yield rotulo, [], EstouroDeTempo("estouro"), {}
+            else:
+                yield rotulo, [{"numeroControlePNCP": f"{p['dataInicial']}-{i}"}
+                               for i in range(dias)], None, {}
+
+    monkeypatch.setattr(Cliente, "baixar", fake)
+    m = Motor()
+    with pytest.raises(PncpErro) as e:
+        list(m.contratos("1", date(2026, 1, 1), date(2026, 1, 10)))
+    estado["refazendo"] = True
+    assert len(list(m.refazer(e.value))) == 10 and chamadas[0] == 10 and max(chamadas[1:]) <= 5
 
 
 def test_um_dia_que_estoura_vira_erro_especifico_depois_da_repescagem(monkeypatch):

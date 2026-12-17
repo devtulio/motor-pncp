@@ -12,7 +12,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   `Motor` troca a consulta por duas metades da janela, até 1 dia. Evento
   `janela_dividida`. `Config.dividir_janelas` (padrão `True`) e
   `Config.corte_lento_s`. Se só sobrarem janelas de 1 dia estouradas, o
-  erro final é `EstouroDeTempo`.
+  erro final é `EstouroDeTempo`. Só divide janela de mais de 1 dia, e só o
+  prazo de leitura esgotado (tempo esgotado ao conectar é rede e segue o
+  retry). Cada divisão conta no disjuntor; `Motor.refazer` também divide; o
+  evento `consulta_fim` ganhou o campo `dividida`.
 
 ### Changed
 - O 500 lento dessas três rotas deixa de gastar as 5 tentativas (~4 min de

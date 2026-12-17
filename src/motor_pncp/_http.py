@@ -67,6 +67,21 @@ HTTP_TRANSITORIOS = (422, 500, 502, 503, 504)
 # repete: levanta `EstouroDeTempo` e o `Motor` divide a janela.
 ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao",
                     "/v1/pca/atualizacao")
+
+
+def _janela_dividivel(caminho, params):
+    """A consulta é de uma rota dividida E a janela tem mais de 1 dia.
+    Numa janela de 1 dia (ou nas datas ilegíveis) não há o que dividir, e o
+    estouro de tempo segue a escada normal de tentativas e prazos."""
+    if caminho not in ROTAS_DIVISIVEIS:
+        return False
+    ini = params.get("dataInicial") or params.get("dataInicio")
+    fim = params.get("dataFinal") or params.get("dataFim")
+    try:
+        return (datetime.strptime(str(fim), "%Y%m%d")
+                > datetime.strptime(str(ini), "%Y%m%d"))
+    except ValueError:
+        return False
 # 422 retenta, mas pouco: a spec o classifica como erro do cliente (sem
 # retry), e o incidente real que o pôs na lista acima foi um 422 espúrio
 # sob carga. Duas tentativas cobrem o espúrio; um 422 legítimo (parâmetro
@@ -392,7 +407,7 @@ class Cliente:
                     continue
                 duracao = time.monotonic() - inicio
                 if (e.code == 500 and self._config.dividir_janelas
-                        and caminho in ROTAS_DIVISIVEIS
+                        and _janela_dividivel(caminho, params)
                         and duracao >= self._config.corte_lento_s):
                     _log.warning("HTTP 500 em %s após %.0fs: estouro de tempo "
                                  "do servidor", rota, duracao)
@@ -439,9 +454,13 @@ class Cliente:
                 # cortada no meio) não é OSError — sem tratar aqui, escapa
                 # inteira e mata a coleta sem log nenhum do lado de quem
                 # chama.
-                if (self._config.dividir_janelas and caminho in ROTAS_DIVISIVEIS
-                        and (isinstance(e, TimeoutError)
-                             or "timed out" in str(e).lower())):
+                # TimeoutError "cru" = o servidor recebeu o pedido e não
+                # respondeu a tempo (leitura). Tempo esgotado ao CONECTAR vem
+                # embrulhado em URLError: é rede/WAF, não tamanho de janela, e
+                # dividir só multiplicaria os pedidos
+                if (self._config.dividir_janelas
+                        and _janela_dividivel(caminho, params)
+                        and isinstance(e, TimeoutError)):
                     raise EstouroDeTempo(
                         f"o PNCP não respondeu em {self._timeout(tentativa)}s "
                         f"em {caminho} — estouro de tempo") from e

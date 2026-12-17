@@ -149,8 +149,10 @@ class Motor:
 
         **Divisão da janela:** com `dividir=(chave_inicio, chave_fim)`, uma
         consulta que levanta `EstouroDeTempo` (o corte de ~51 s do
-        servidor) não conta como falha nem é repetida: é trocada por duas
-        metades da mesma janela, consultadas na sequência, até 1 dia. Só
+        servidor) não é dada como falha nem repetida: é trocada por duas
+        metades da mesma janela, consultadas na sequência, até 1 dia. A
+        divisão conta no disjuntor (é tempo gasto sem resposta), pra um
+        portal travado não fazer a fase consultar a árvore inteira. Só
         a janela de 1 dia que estoura segue como falha comum (repescagem,
         `consultas_falhas`). Nenhum período fica de fora: as duas metades
         cobrem exatamente a janela dividida.
@@ -173,8 +175,20 @@ class Motor:
             so_estouro = bool(pendentes) and set(pendentes) <= estouraram
             erro = (EstouroDeTempo if so_estouro else PncpErro)(mensagem)
             erro.consultas_falhas = [pendentes[i] for i in sorted(pendentes)]
-            erro._refazer = (caminho, tamanho_pagina, rotulo_fase, tipo)
+            erro._refazer = (caminho, tamanho_pagina, rotulo_fase, tipo, dividir)
             return erro
+
+        def parar_fase(motivo):
+            mensagem = (
+                f"{rotulo_fase}: parado após {disjuntor.seguidas} "
+                f"falhas seguidas e {disjuntor.mudo_ha}min sem "
+                f"nenhuma resposta boa — {len(pendentes)} "
+                f"consultas por fazer — {motivo}")
+            self._cliente.emitir(
+                "disjuntor", rotulo_fase=rotulo_fase,
+                mensagem=mensagem, seguidas=disjuntor.seguidas,
+                mudo_min=disjuntor.mudo_ha, pendentes=len(pendentes))
+            raise erro_final(mensagem)
 
         for passada in (1, 2):
             if passada == 2:
@@ -208,18 +222,20 @@ class Motor:
                             "consulta_fim", rotulo_fase=rotulo_fase,
                             rotulo=str(rotulo), indice=indice, total=total,
                             passada=passada, registros=len(lote),
-                            erro=str(erro) if erro else None, **medida)
+                            erro=None if filhas else (str(erro) if erro else None),
+                            dividida=bool(filhas), **medida)
                         if filhas:
-                            # estouro de tempo do servidor: não é falha (o
-                            # disjuntor não conta) nem se repete a mesma
-                            # janela; troca por duas metades
+                            # estouro de tempo do servidor: a consulta não é
+                            # dada como falha nem se repete a mesma janela;
+                            # troca por duas metades
                             del pendentes[indice]
                             for rotulo_filha, params_filha in filhas:
                                 pendentes[proximo_indice] = (rotulo_filha, params_filha)
                                 metades_novas.append(
                                     (_Rotulo(rotulo_filha, proximo_indice), params_filha))
                                 proximo_indice += 1
-                            total += 1
+                            if passada == 1:
+                                total += 1  # a pai saiu e entraram duas
                             self._cliente.emitir(
                                 "janela_dividida", rotulo_fase=rotulo_fase,
                                 rotulo=str(rotulo),
@@ -228,6 +244,12 @@ class Motor:
                             self._cliente.avisar_progresso(
                                 f"{rotulo_fase} — {rotulo} estourou o tempo do "
                                 "servidor; dividindo a janela ao meio")
+                            # a divisão não é falha da consulta, mas é tempo
+                            # gasto sem resposta: conta no disjuntor, senão um
+                            # portal travado consultaria a árvore inteira
+                            # (~45x os pedidos) antes de alguém desistir
+                            if disjuntor.falha():
+                                parar_fase(primeiro_erro or str(erro))
                             continue
                         if erro:
                             if isinstance(erro, EstouroDeTempo):
@@ -236,17 +258,7 @@ class Motor:
                                 estouraram.discard(indice)
                             primeiro_erro = primeiro_erro or f"{rotulo}: {erro}"
                             if disjuntor.falha():
-                                mensagem = (
-                                    f"{rotulo_fase}: parado após {disjuntor.seguidas} "
-                                    f"falhas seguidas e {disjuntor.mudo_ha}min sem "
-                                    f"nenhuma resposta boa — {len(pendentes)} "
-                                    f"consultas por fazer — {primeiro_erro}")
-                                self._cliente.emitir(
-                                    "disjuntor", rotulo_fase=rotulo_fase,
-                                    mensagem=mensagem, seguidas=disjuntor.seguidas,
-                                    mudo_min=disjuntor.mudo_ha,
-                                    pendentes=len(pendentes))
-                                raise erro_final(mensagem)
+                                parar_fase(primeiro_erro)
                             continue
                         disjuntor.sucesso()
                         pendentes.pop(indice, None)
@@ -277,10 +289,10 @@ class Motor:
             raise ValueError(
                 "este erro não veio de uma fase em lote do Motor "
                 "(contratacoes/contratos/atas/pca) — não há o que refazer")
-        caminho, tamanho_pagina, rotulo_fase, tipo = erro._refazer
+        caminho, tamanho_pagina, rotulo_fase, tipo, dividir = erro._refazer
         yield from self._baixar_com_disjuntor(
             caminho, list(erro.consultas_falhas), rotulo_fase=rotulo_fase,
-            tipo=tipo, tamanho_pagina=tamanho_pagina)
+            tipo=tipo, tamanho_pagina=tamanho_pagina, dividir=dividir)
 
     @staticmethod
     def _metades(params, chaves):

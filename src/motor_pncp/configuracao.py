@@ -123,7 +123,7 @@ class Config:
     dividir_janelas: bool = True
     """Nas rotas `/atualizacao` por CNPJ (contratos, atas, PCA), uma
     janela que estoura o tempo do servidor (HTTP 500 depois de
-    `corte_lento_s`, ou tempo de espera esgotado) NÃO é repetida: o
+    `corte_lento_s`, ou prazo de leitura esgotado) NÃO é repetida: o
     `Motor` a divide ao meio e consulta cada metade, até 1 dia. Medido em
     17/12/2026: o 500 vem do corte de ~51 s do servidor, e repetir a mesma
     janela só gasta outros ~51 s. `False` volta ao comportamento anterior
