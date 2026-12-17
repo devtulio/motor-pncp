@@ -85,13 +85,34 @@ def test_tempo_esgotado_na_leitura_tambem_vira_estouro(urlopen_fake):
         cliente().get(PNCP, ROTA, SEMANA, modo_404="retry")
 
 
-def test_janela_de_um_dia_segue_a_escada_normal_de_tentativas(urlopen_fake):
-    # sem o que dividir, 500 lento e timeout seguem o retry de sempre
+def test_janela_de_um_dia_gasta_a_escada_e_so_entao_vira_estouro(urlopen_fake):
+    # sem o que dividir, 500 lento e timeout seguem o retry de sempre; esgotada
+    # a escada, o consumidor recebe EstouroDeTempo (e não um PncpErro genérico)
     urlopen_fake.extend([TimeoutError("timed out"), http500(), http500()])
-    with pytest.raises(PncpErro) as e:
+    with pytest.raises(EstouroDeTempo):
         cliente(corte_lento_s=0).get(PNCP, ROTA, UM_DIA, tentativas=3)
-    assert not isinstance(e.value, EstouroDeTempo)
     assert not urlopen_fake  # as 3 tentativas foram gastas
+
+
+def test_janela_de_um_dia_com_timeout_final_vira_estouro(urlopen_fake):
+    urlopen_fake.extend([TimeoutError("timed out")] * 2)
+    with pytest.raises(EstouroDeTempo):
+        cliente().get(PNCP, ROTA, UM_DIA, tentativas=2)
+    assert not urlopen_fake
+
+
+def test_janela_de_um_dia_com_500_rapido_segue_erro_comum(urlopen_fake):
+    urlopen_fake.extend([http500()] * 2)
+    with pytest.raises(PncpErro) as e:
+        cliente(corte_lento_s=999).get(PNCP, ROTA, UM_DIA, tentativas=2)
+    assert not isinstance(e.value, EstouroDeTempo)
+
+
+def test_outra_rota_com_timeout_final_segue_erro_comum(urlopen_fake):
+    urlopen_fake.extend([TimeoutError("timed out")] * 2)
+    with pytest.raises(PncpErro) as e:
+        cliente().get(PNCP, "/v1/contratos", UM_DIA, tentativas=2)
+    assert not isinstance(e.value, EstouroDeTempo)
 
 
 def test_timeout_de_conexao_nao_divide_a_janela(urlopen_fake):

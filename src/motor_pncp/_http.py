@@ -428,8 +428,16 @@ class Cliente:
                 _log.warning("HTTP %d em %s após %d tentativa(s)", e.code, rota,
                              tentativa + 1)
                 sid = _support_id(e)
-                erro = PncpErro(f"HTTP {e.code} em {caminho}{_motivo(e)}"
-                                + (f" (Support ID {sid})" if sid else ""))
+                # 500 lento numa rota /atualizacao que já não dá para dividir
+                # (janela de 1 dia): esgotada a escada, o consumidor recebe o
+                # sinal de estouro de tempo em vez de um PncpErro genérico
+                classe = (EstouroDeTempo
+                          if (e.code == 500 and self._config.dividir_janelas
+                              and caminho in ROTAS_DIVISIVEIS
+                              and duracao >= self._config.corte_lento_s)
+                          else PncpErro)
+                erro = classe(f"HTTP {e.code} em {caminho}{_motivo(e)}"
+                              + (f" (Support ID {sid})" if sid else ""))
                 erro.support_id = sid
                 raise erro from e
             except ValueError as e:
@@ -475,7 +483,12 @@ class Cliente:
                 # "sem conexão" faz o usuário procurar defeito na internet
                 # dele; o que costuma acontecer de fato é o portal demorar
                 if "timed out" in str(e).lower() or isinstance(e, TimeoutError):
-                    raise PncpErro(
+                    classe = (EstouroDeTempo
+                              if (isinstance(e, TimeoutError)
+                                  and self._config.dividir_janelas
+                                  and caminho in ROTAS_DIVISIVEIS)
+                              else PncpErro)
+                    raise classe(
                         f"o PNCP não respondeu em {self._timeout(tentativa)}s "
                         "— o portal está lento ou fora do ar") from e
                 raise PncpErro(f"sem conexão com o PNCP ({e})") from e

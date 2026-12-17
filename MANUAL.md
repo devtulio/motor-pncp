@@ -636,7 +636,8 @@ isso, nessas três rotas o motor não repete esse caso:
    disjuntor**: com o portal travado a fase desiste cedo em vez de consultar
    a árvore inteira de janelas;
 4. uma janela de **1 dia** não se divide: segue a escada normal de tentativas
-   e prazos e, se ainda estoura, é falha comum (repescagem,
+   e prazos e, se ainda estoura, sai como `EstouroDeTempo` (desde 1.14.1;
+   na 1.14.0 saía `PncpErro` genérico) e é falha da consulta (repescagem,
    `consultas_falhas`, `refazer`; o `refazer` também divide as janelas
    maiores). Se só sobrarem falhas desse tipo, o erro
    final é `EstouroDeTempo` (subclasse de `PncpErro`): sua repescagem pode

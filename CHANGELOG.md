@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.14.1] — 2026-12-17
+
+### Fixed
+- `EstouroDeTempo` não chegava ao consumidor na 1.14.0: a janela de 1 dia
+  (que não se divide) esgotava a escada de prazos e saía como `PncpErro`
+  genérico, e o erro final `EstouroDeTempo` descrito na 1.14.0 nunca era
+  levantado. Agora, nas rotas `/atualizacao` por CNPJ, o 500 lento ou o prazo
+  de leitura esgotado da janela de 1 dia saem como `EstouroDeTempo` depois de
+  gastas as tentativas (a escada de prazos segue a mesma). Outras rotas, 500
+  rápido e tempo esgotado ao conectar continuam `PncpErro`. Achado pelo
+  consumidor ao ler a 1.14.0.
+
 ## [1.14.0] — 2026-12-17
 
 ### Added
