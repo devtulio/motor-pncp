@@ -131,6 +131,15 @@
       "label": "Motor.refazer",
       "sublabel": "só o que faltou",
       "width": 140
+    },
+    {
+      "id": "divide",
+      "lane": "falha",
+      "col": 1,
+      "type": "backend",
+      "label": "Divide a janela",
+      "sublabel": "duas metades, até 1 dia",
+      "width": 160
     }
   ],
   "edges": [
@@ -209,6 +218,14 @@
       "label": "o que faltava",
       "variant": "dashed",
       "role": "return"
+    },
+    {
+      "id": "f-estouro",
+      "from": "passada",
+      "to": "divide",
+      "label": "estouro de tempo",
+      "role": "branch",
+      "variant": "security"
     }
   ],
   "cards": [
@@ -219,6 +236,15 @@
         "Repete sozinha, uma vez, só as consultas que falharam",
         "Coleta sem falha não espera nada",
         "Consulta é identificada pela posição no lote, não pelo rótulo"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Estouro de tempo do servidor",
+      "items": [
+        "500 de ~51 s em contratos, atas e pca não é repetido",
+        "A janela vira duas metades, até 1 dia, sem contar no disjuntor",
+        "Se só sobrar 1 dia estourado, o erro é EstouroDeTempo"
       ]
     },
     {

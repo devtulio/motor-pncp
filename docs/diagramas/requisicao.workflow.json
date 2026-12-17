@@ -44,6 +44,11 @@
     {
       "id": "semantica",
       "label": "404 tem três leituras"
+    },
+    {
+      "id": "estouro_lane",
+      "label": "Estouro de tempo · rotas /atualizacao",
+      "variant": "exception"
     }
   ],
   "mainPath": [
@@ -152,6 +157,15 @@
       "label": "modo_404",
       "sublabel": "ausente · erro · retry",
       "width": 140
+    },
+    {
+      "id": "estouro",
+      "lane": "estouro_lane",
+      "col": 4,
+      "type": "external",
+      "label": "EstouroDeTempo",
+      "sublabel": "500 ≥45 s, sem repetir",
+      "width": 160
     }
   ],
   "edges": [
@@ -235,6 +249,14 @@
       "to": "leitura_404",
       "label": "404",
       "role": "branch"
+    },
+    {
+      "id": "e-estouro",
+      "from": "classifica",
+      "to": "estouro",
+      "label": "500 lento · /atualizacao",
+      "role": "error",
+      "variant": "security"
     }
   ],
   "cards": [
