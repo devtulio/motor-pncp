@@ -106,7 +106,7 @@ def test_404_com_modo_retry_recupera(urlopen_fake):
 
 def test_json_ilegivel_retenta_e_desiste_com_pncperro(urlopen_fake):
     from conftest import RespostaFalsa
-    urlopen_fake.extend([RespostaFalsa(200, b"<html>erro</html>")] * 3)
+    urlopen_fake.extend(RespostaFalsa(200, b"<html>erro</html>") for _ in range(3))
     with pytest.raises(PncpErro):
         cliente().get("https://x", "/y", {}, tentativas=3)
 

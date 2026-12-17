@@ -12,7 +12,10 @@ class RespostaFalsa:
         self._corpo = corpo
 
     def read(self, n=None):
-        return self._corpo if n is None else self._corpo[:n]
+        # consome, como um arquivo: a leitura em blocos termina no fim do corpo
+        pedaco = self._corpo if n is None else self._corpo[:n]
+        self._corpo = self._corpo[len(pedaco):]
+        return pedaco
 
     def __enter__(self):
         return self

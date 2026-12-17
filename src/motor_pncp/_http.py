@@ -134,6 +134,30 @@ def _support_id(erro):
     return m.group(1) if m else None
 
 
+def _ler_limitado(resp, caminho):
+    """Corpo da resposta, em blocos de 1 MiB, até `_LIMITE_CORPO`.
+
+    `read(n)` não levanta `IncompleteRead` quando a conexão cai antes do
+    Content-Length (o `read()` sem argumento levantava): sem a checagem de
+    `length`, corpo cortado viraria corpo vazio, isto é, "sem dados".
+    Resposta grande demais é determinística: `PncpErro` direto, sem repetir.
+    """
+    partes, total = [], 0
+    while True:
+        bloco = resp.read(2 ** 20)
+        if not bloco:
+            break
+        total += len(bloco)
+        if total > _LIMITE_CORPO:
+            raise PncpErro(f"resposta acima de {_LIMITE_CORPO // 2**20} MiB "
+                           f"em {caminho} — descartada")
+        partes.append(bloco)
+    corpo = b"".join(partes)
+    if getattr(resp, "length", None):
+        raise http.client.IncompleteRead(corpo, resp.length)
+    return corpo
+
+
 def _espera(tentativa):
     """Backoff exponencial com *full jitter*: sorteio em [0, 2^tentativa].
 
@@ -206,6 +230,10 @@ class Cliente:
         self._progresso = progresso
         self._cancelado = cancelado
         self._ritmo = _ritmo_para(config)
+        # o teto contém relógio adiantado/arquivo corrompido, mas nunca um
+        # bloqueio que a própria configuração pediu
+        self._teto_ritmo = max(_ritmo.TETO_ESPERA_S, config.bloqueio_429,
+                               config.retry_after_teto)
 
     def _intervalo(self, url_base):
         if "/api/consulta" in url_base:
@@ -346,7 +374,8 @@ class Cliente:
                 if _do_pncp(url_base):
                     self._aguardar_manutencao()
                 self._ritmo.aguardar(_ritmo.chave_do_host(url_base),
-                                     self._intervalo(url_base), self._dormir)
+                                     self._intervalo(url_base), self._dormir,
+                                     self._teto_ritmo)
             inicio = time.monotonic()
             try:
                 req = urllib.request.Request(
@@ -365,10 +394,7 @@ class Cliente:
                                resp.status, tentativa + 1, time.monotonic() - inicio)
                     if resp.status == 204:
                         return None
-                    corpo = resp.read(_LIMITE_CORPO + 1)
-                    if len(corpo) > _LIMITE_CORPO:
-                        raise ValueError("resposta acima de "
-                                         f"{_LIMITE_CORPO // 2**20} MiB")
+                    corpo = _ler_limitado(resp, caminho)
                     # alguns endpoints (ex.: PCA) devolvem 200 com corpo
                     # vazio quando não há registros na janela
                     return json.loads(corpo) if corpo.strip() else None
@@ -405,7 +431,7 @@ class Cliente:
                     # processo que compartilha o ritmo espera junto.
                     espera = pedido if pedido is not None else self._config.bloqueio_429
                     self._ritmo.bloquear(_ritmo.chave_do_host(url_base), espera,
-                                         self._dormir)
+                                         self._dormir, self._teto_ritmo)
                     retentar("http429", f"PNCP pedindo pra esperar (429) em {caminho}",
                              0 if pacing else espera,
                              min(tentativas, TENTATIVAS_429))

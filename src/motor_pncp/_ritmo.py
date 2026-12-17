@@ -131,7 +131,7 @@ class Ritmo:
         f.write(f"{ultima:.6f} {bloqueado_ate:.6f}".encode("ascii"))
         f.flush()
 
-    def _com_estado(self, chave, dormir, alterar):
+    def _com_estado(self, chave, dormir, alterar, teto=TETO_ESPERA_S):
         """Abre (e trava) o estado do host, chama `alterar(ultima,
         bloqueado_ate) -> (ultima, bloqueado_ate)` e grava o resultado."""
         with self._trava:
@@ -146,7 +146,7 @@ class Ritmo:
                 try:
                     ultima, bloq = self._ler(f)
                     agora = time.time()
-                    ultima, bloq = min(ultima, agora), min(bloq, agora + TETO_ESPERA_S)
+                    ultima, bloq = min(ultima, agora), min(bloq, agora + teto)
                     self._gravar(f, *alterar(ultima, bloq))
                 except OSError as e:
                     self._desligar(e)
@@ -158,7 +158,7 @@ class Ritmo:
 
     # ── o que o Cliente usa ─────────────────────────────────────────────
 
-    def aguardar(self, chave, intervalo, dormir):
+    def aguardar(self, chave, intervalo, dormir, teto=TETO_ESPERA_S):
         """Espera a vez desta requisição e marca o instante dela."""
         def alterar(ultima, bloqueado_ate):
             alvo = max(ultima + intervalo, bloqueado_ate)
@@ -167,11 +167,11 @@ class Ritmo:
                 dormir(espera)
             return time.time(), bloqueado_ate
 
-        self._com_estado(chave, dormir, alterar)
+        self._com_estado(chave, dormir, alterar, teto)
 
-    def bloquear(self, chave, segundos, dormir):
+    def bloquear(self, chave, segundos, dormir, teto=TETO_ESPERA_S):
         """Registra que o host pediu trégua por `segundos` — todo processo
         que usa este ritmo espera até lá antes da próxima requisição."""
         ate = time.time() + segundos
         self._com_estado(chave, dormir,
-                         lambda ultima, bloq: (ultima, max(bloq, ate)))
+                         lambda ultima, bloq: (ultima, max(bloq, ate)), teto)

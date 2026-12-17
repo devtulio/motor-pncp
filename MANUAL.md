@@ -236,7 +236,7 @@ medidos contra o PNCP real como default.
 | `bloqueio_429` | `40` (s) | Espera depois de um HTTP 429 sem `Retry-After`; vale para todo processo que compartilha o ritmo. |
 | `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição **ao PNCP** (o Banco Central do `ipca` não espera; acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. a espera não conta como tempo sem sucesso do disjuntor. `False` desliga. |
 | `ritmo_compartilhado` | `True` | Coordena intervalo e bloqueio entre processos da mesma máquina, por arquivo em `~/.motor_pncp/`. |
-| `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. Desde 1.15.2 nenhuma espera lida deles passa de 15 min: valor não finito conta como 0 e bloqueio ou última requisição no futuro (relógio que andou adiantado, arquivo corrompido) é contido nesse teto, em vez de parar todos os processos que dividem a pasta. |
+| `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. Desde 1.15.2 nenhuma espera lida deles passa de 15 min (ou de `bloqueio_429`/`retry_after_teto`, se maiores): valor não finito conta como 0 e bloqueio ou última requisição no futuro (relógio que andou adiantado, arquivo corrompido) é contido nesse teto, em vez de parar todos os processos que dividem a pasta. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
 | `falhas_consecutivas_limite` | `5` | Falhas seguidas a partir das quais o disjuntor passa a olhar o tempo sem sucesso. |
 | `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
@@ -736,7 +736,7 @@ fixture de teste nasce com o amparo que o autor imaginou.
 
 429, 5xx, timeout, corpo ilegível, página vazia no meio de uma listagem —
 o motor trata todos como falha e levanta `PncpErro`, nunca como "não tem
-dado". Desde 1.15.2 isso inclui a resposta acima de 64 MiB e o JSON aninhado
+dado". Desde 1.15.2 isso inclui a resposta acima de 64 MiB (sem repetir) e o JSON aninhado
 demais para o interpretador. Do seu lado, o equivalente: não avance marca d'água sobre falha
 parcial, não carimbe uma contratação como concluída depois de
 `ItensIndisponiveis`, e não use `None` de `resultado_do_item` como prova
