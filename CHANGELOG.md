@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.15.0] — 2026-12-17
 
 ### Added
 - `consulta_fim` ganhou `feitas`: quantas consultas da fase já terminaram
