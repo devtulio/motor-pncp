@@ -32,8 +32,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   evento `consulta_fim` ganhou o campo `dividida`.
 
 ### Changed
-- O 500 lento dessas três rotas deixa de gastar as 5 tentativas (~4 min de
-  servidor por janela, sem aproveitamento: a resposta de erro não é
+- O 500 lento dessas três rotas, em janela de mais de 1 dia, deixa de gastar
+  as 5 tentativas (~4 min de servidor por janela, sem aproveitamento: a resposta de erro não é
   cacheada pelo PNCP). Medido em 17/12/2026: 12 de 12 respostas 500 em
   50,4–53,1 s, tempo independente do nº de registros e do porte do órgão.
 
