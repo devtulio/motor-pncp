@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.15.1] — 2026-12-17
+
+### Fixed
+- A requisição que estoura o tempo e vira divisão de janela não deixava
+  nenhuma linha no log do `motor_pncp` (o prazo de leitura esgotado levantava
+  `EstouroDeTempo` antes de qualquer registro), quebrando o contrato de uma
+  linha por requisição (1.8.2): quem mede o PNCP pelo log não via os
+  timeouts. Agora há um `WARNING` por requisição no padrão das linhas de
+  tentativas esgotadas. O `WARNING` do 500 lento também passou a dizer
+  «após N tentativa(s)». Achado pelo consumidor na revisão do lote dele.
+
 ## [1.15.0] — 2026-12-17
 
 ### Added

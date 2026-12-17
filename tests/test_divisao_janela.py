@@ -279,3 +279,18 @@ def test_consulta_fim_traz_feitas_que_nao_passa_de_total(monkeypatch):
     assert any(e["indice"] > e["total"] for e in fins)  # a razão do campo
     assert all(e["feitas"] <= e["total"] for e in fins)
     assert fins[-1]["feitas"] == fins[-1]["total"]
+
+
+@pytest.mark.parametrize("falha", ["timeout", "500_lento"])
+def test_divisao_deixa_uma_linha_de_log_por_requisicao(urlopen_fake, caplog, falha):
+    # contrato do log (1.8.2): quem mede o PNCP pelo logger conta cada
+    # requisição; a que vira divisão não pode sumir
+    import logging
+    urlopen_fake.append(TimeoutError("timed out") if falha == "timeout" else http500())
+    with caplog.at_level(logging.DEBUG, logger="motor_pncp"):
+        with pytest.raises(EstouroDeTempo):
+            cliente(corte_lento_s=0).get(PNCP, ROTA, SEMANA, modo_404="retry")
+    linhas = [r for r in caplog.records if r.name == "motor_pncp"]
+    assert len(linhas) == 1 and linhas[0].levelno == logging.WARNING
+    assert "após 1 tentativa(s)" in linhas[0].getMessage()
+    assert "api/consulta" in linhas[0].getMessage() or ROTA in linhas[0].getMessage()

@@ -409,8 +409,12 @@ class Cliente:
                 if (e.code == 500 and self._config.dividir_janelas
                         and _janela_dividivel(caminho, params)
                         and duracao >= self._config.corte_lento_s):
-                    _log.warning("HTTP 500 em %s após %.0fs: estouro de tempo "
-                                 "do servidor", rota, duracao)
+                    # uma linha por requisição também quando vira divisão: no
+                    # padrão "HTTP N em ... após N tentativa(s)" que quem mede
+                    # o PNCP pelo log já lê
+                    _log.warning("HTTP 500 em %s após %d tentativa(s) "
+                                 "(estouro de tempo do servidor, %.0fs)",
+                                 rota, tentativa + 1, duracao)
                     raise EstouroDeTempo(
                         f"HTTP 500 em {caminho} após {duracao:.0f}s — "
                         "estouro de tempo do servidor") from e
@@ -469,6 +473,9 @@ class Cliente:
                 if (self._config.dividir_janelas
                         and _janela_dividivel(caminho, params)
                         and isinstance(e, TimeoutError)):
+                    _log.warning("rede em %s após %d tentativa(s): %s "
+                                 "(estouro de tempo)", rota, tentativa + 1,
+                                 type(e).__name__)
                     raise EstouroDeTempo(
                         f"o PNCP não respondeu em {self._timeout(tentativa)}s "
                         f"em {caminho} — estouro de tempo") from e
