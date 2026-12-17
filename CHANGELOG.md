@@ -11,7 +11,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   levantado. Agora, nas rotas `/atualizacao` por CNPJ, o 500 lento ou o prazo
   de leitura esgotado da janela de 1 dia saem como `EstouroDeTempo` depois de
   gastas as tentativas (a escada de prazos segue a mesma). Outras rotas, 500
-  rápido e tempo esgotado ao conectar continuam `PncpErro`. Achado pelo
+  rápido e tempo esgotado ao conectar continuam `PncpErro`. A classe
+  descreve a ÚLTIMA tentativa (500 lento seguido de 500 rápido no fim sai
+  `PncpErro`). Achado pelo
   consumidor ao ler a 1.14.0.
 
 ## [1.14.0] — 2026-12-17
