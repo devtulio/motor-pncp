@@ -221,7 +221,8 @@ class Motor:
                         self._cliente.emitir(
                             "consulta_fim", rotulo_fase=rotulo_fase,
                             rotulo=str(rotulo), indice=indice, total=total,
-                            passada=passada, registros=len(lote),
+                            feitas=feitas, passada=passada,
+                            registros=len(lote),
                             erro=None if filhas else (str(erro) if erro else None),
                             dividida=bool(filhas), **medida)
                         if filhas:

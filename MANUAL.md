@@ -566,7 +566,7 @@ execução e contagem.
 
 | `tipo` | Quando | Campos |
 |---|---|---|
-| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas), `dividida` (desde 1.14.0: `True` quando a consulta estourou o tempo e foi trocada por duas metades; nesse caso `erro` vem `None`) |
+| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `feitas` (desde 1.15.0: consultas já concluídas, o «n» de «n/total»; o `indice` também numera as metades de uma janela dividida e por isso passa de `total`), `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas), `dividida` (desde 1.14.0: `True` quando a consulta estourou o tempo e foi trocada por duas metades; nesse caso `erro` vem `None`) |
 | `tentativa` | Uma requisição falhou e vai ser repetida | `caminho`, `rotulo` (`None` em chamada avulsa, ex. `itens_da_compra`), `pagina`, `n`, `max` (teto daquela chamada: 5 padrão, 2 com escada curta, no 422 e no 429), `causa` (a mesma chave do log `DEBUG`: `http503`, `rede:TimeoutError`…), `espera_s` |
 | `manutencao` | Desde 1.13.0. O motor vai esperar a janela de manutenção do PNCP (4h–5h, Brasília) terminar antes de pedir | `espera_s` (segundos até as 5h) |
 | `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |

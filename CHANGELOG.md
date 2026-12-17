@@ -2,6 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `consulta_fim` ganhou `feitas`: quantas consultas da fase já terminaram
+  (o «n» de «n/total»). Desde a 1.14.0 o `indice` também numera as metades de
+  uma janela dividida e passa de `total`, o que fazia o consumidor mostrar
+  «26/16»; `feitas` é a posição certa. Pedido do consumidor.
+
 ## [1.14.1] — 2026-12-17
 
 ### Fixed

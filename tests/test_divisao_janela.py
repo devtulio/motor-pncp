@@ -268,3 +268,14 @@ def test_dividir_janelas_false_nao_divide(monkeypatch):
         list(Motor(config=Config(dividir_janelas=False)).contratos(
             "1", date(2026, 1, 1), date(2026, 3, 1)))
     assert chamadas.count(60) >= 1 and all(c == 60 for c in chamadas)
+
+
+def test_consulta_fim_traz_feitas_que_nao_passa_de_total(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(Cliente, "baixar", baixar_com_limite(10, chamadas))
+    eventos = []
+    list(Motor(evento=eventos.append).contratos("1", date(2026, 1, 1), date(2026, 3, 1)))
+    fins = [e for e in eventos if e["tipo"] == "consulta_fim"]
+    assert any(e["indice"] > e["total"] for e in fins)  # a razão do campo
+    assert all(e["feitas"] <= e["total"] for e in fins)
+    assert fins[-1]["feitas"] == fins[-1]["total"]
