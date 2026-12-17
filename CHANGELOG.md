@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.14.0] — 2026-12-17
 
 ### Added
 - Divisão adaptativa de janela em `contratos`, `atas` e `pca`
