@@ -2,6 +2,22 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.15.2] — 2026-12-17
+
+### Fixed
+- Achados da auditoria de segurança e desempenho da 1.15.1
+  (`docs/auditoria/2026-12-17_seguranca_desempenho.md`):
+  - o arquivo de ritmo (`ritmo-*.lock`) era lido sem teto: um bloqueio ou
+    horário de última requisição no futuro (relógio adiantado depois
+    corrigido, arquivo corrompido ou escrito por outro usuário) fazia todo
+    processo que divide a pasta esperar o desvio inteiro, com a trava
+    segurada, e valor `inf` derrubava a coleta com `OverflowError`. Agora a
+    espera é contida em 15 min, e valor não finito vale 0;
+  - a resposta é lida até 64 MiB (acima disso vira `PncpErro` por resposta
+    ilegível, com repetição) e o corpo de um erro HTTP, só até 8 KiB;
+  - JSON aninhado a ponto de estourar a recursão (`RecursionError`) deixou de
+    escapar para o consumidor: é tratado como resposta ilegível.
+
 ## [1.15.1] — 2026-12-17
 
 ### Fixed

@@ -66,7 +66,7 @@ def test_422_retenta_e_depois_funciona(urlopen_fake):
 
 def test_erro_persistente_inclui_motivo_do_corpo_na_mensagem(urlopen_fake):
     class ErroComCorpo(urllib.error.HTTPError):
-        def read(self):
+        def read(self, n=None):
             return b"Data inicial invalida ou anterior a 20210401"
 
     urlopen_fake.append(ErroComCorpo("http://x", 422, "erro", {}, None))

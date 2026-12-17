@@ -20,6 +20,7 @@ Processo que morre segurando a trava não deixa trava presa: o sistema
 operacional solta a trava quando o processo termina.
 """
 import logging
+import math
 import os
 import pathlib
 import re
@@ -56,6 +57,9 @@ else:  # pragma: no cover - o CI roda Linux, mas a máquina de produção é Win
     def _soltar(f):
         fcntl.flock(f, fcntl.LOCK_UN)
 
+# teto de toda espera lida do arquivo: relógio adiantado, arquivo corrompido ou
+# escrito por outro usuário não podem parar todos os processos (auditoria 1.15.1)
+TETO_ESPERA_S = 900
 _PASSO_TRAVA = 0.05  # espera entre tentativas de pegar a trava (checa cancelamento)
 
 
@@ -110,9 +114,12 @@ class Ritmo:
         f.seek(1)
         partes = f.read().decode("ascii", "replace").split()
         try:
-            return float(partes[0]), float(partes[1])
+            ultima, bloqueado_ate = float(partes[0]), float(partes[1])
         except (IndexError, ValueError):
             return 0.0, 0.0
+        if not (math.isfinite(ultima) and math.isfinite(bloqueado_ate)):
+            return 0.0, 0.0
+        return ultima, bloqueado_ate
 
     @staticmethod
     def _gravar(f, ultima, bloqueado_ate):
@@ -138,6 +145,8 @@ class Ritmo:
                     dormir(_PASSO_TRAVA)
                 try:
                     ultima, bloq = self._ler(f)
+                    agora = time.time()
+                    ultima, bloq = min(ultima, agora), min(bloq, agora + TETO_ESPERA_S)
                     self._gravar(f, *alterar(ultima, bloq))
                 except OSError as e:
                     self._desligar(e)

@@ -11,8 +11,8 @@ class RespostaFalsa:
         self.status = status
         self._corpo = corpo
 
-    def read(self):
-        return self._corpo
+    def read(self, n=None):
+        return self._corpo if n is None else self._corpo[:n]
 
     def __enter__(self):
         return self

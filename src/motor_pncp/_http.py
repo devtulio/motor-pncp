@@ -93,6 +93,8 @@ TENTATIVAS_422 = 2
 # uma nova tentativa; persistindo, a consulta falha e volta na repescagem.
 TENTATIVAS_429 = 2
 _LIMITE_MOTIVO = 200
+_LIMITE_CORPO = 64 * 1024 * 1024  # resposta maior que isso não é do PNCP
+_LIMITE_CORPO_ERRO = 8192  # o motivo útil do erro cabe nos primeiros bytes
 _SUPPORT_ID = re.compile(r"Support ID\D{0,80}?(\d{6,})", re.I)
 
 
@@ -101,7 +103,7 @@ def _corpo(erro):
     Lido UMA vez por erro e guardado — `read()` não devolve duas vezes."""
     if not hasattr(erro, "_motor_corpo"):
         try:
-            texto = " ".join(erro.read().decode("utf-8", "replace").split())
+            texto = " ".join(erro.read(_LIMITE_CORPO_ERRO).decode("utf-8", "replace").split())
         except Exception:
             texto = ""
         try:
@@ -363,7 +365,10 @@ class Cliente:
                                resp.status, tentativa + 1, time.monotonic() - inicio)
                     if resp.status == 204:
                         return None
-                    corpo = resp.read()
+                    corpo = resp.read(_LIMITE_CORPO + 1)
+                    if len(corpo) > _LIMITE_CORPO:
+                        raise ValueError("resposta acima de "
+                                         f"{_LIMITE_CORPO // 2**20} MiB")
                     # alguns endpoints (ex.: PCA) devolvem 200 com corpo
                     # vazio quando não há registros na janela
                     return json.loads(corpo) if corpo.strip() else None
@@ -444,7 +449,7 @@ class Cliente:
                               + (f" (Support ID {sid})" if sid else ""))
                 erro.support_id = sid
                 raise erro from e
-            except ValueError as e:
+            except (ValueError, RecursionError) as e:
                 # 200 com corpo que não é JSON: o portal devolve página de
                 # erro HTML sob carga. json.loads levanta ValueError, que
                 # não é OSError nem HTTPException — sem este ramo a exceção
