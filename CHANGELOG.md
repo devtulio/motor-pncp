@@ -2,6 +2,24 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- Divisão adaptativa de janela em `contratos`, `atas` e `pca`
+  (`/atualizacao` por CNPJ): HTTP 500 que demora `Config.corte_lento_s`
+  (45 s) ou mais, ou tempo de espera esgotado, levanta o novo
+  `EstouroDeTempo` (subclasse de `PncpErro`) sem repetir a chamada, e o
+  `Motor` troca a consulta por duas metades da janela, até 1 dia. Evento
+  `janela_dividida`. `Config.dividir_janelas` (padrão `True`) e
+  `Config.corte_lento_s`. Se só sobrarem janelas de 1 dia estouradas, o
+  erro final é `EstouroDeTempo`.
+
+### Changed
+- O 500 lento dessas três rotas deixa de gastar as 5 tentativas (~4 min de
+  servidor por janela, sem aproveitamento: a resposta de erro não é
+  cacheada pelo PNCP). Medido em 17/12/2026: 12 de 12 respostas 500 em
+  50,4–53,1 s, tempo independente do nº de registros e do porte do órgão.
+
 ## [1.13.1] — 2026-12-14
 
 ### Fixed

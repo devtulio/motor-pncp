@@ -23,7 +23,7 @@ from typing import Literal
 from . import _ritmo
 from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
-from .excecoes import ItensIndisponiveis, PncpErro, SyncCancelado
+from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
 
 # Janela diária de manutenção do PNCP: 4h às 5h, horário de Brasília (resposta
 # oficial do MGI, SEI 66339129). UTC-3 fixo, sem tzdata: o Brasil não tem
@@ -61,6 +61,12 @@ _log = logging.getLogger("motor_pncp")
 # que morreria de qualquer forma, contra confundir portal instável com
 # parâmetro errado.
 HTTP_TRANSITORIOS = (422, 500, 502, 503, 504)
+# Rotas por CNPJ + janela de datas, onde o custo da consulta cresce com a
+# janela e o servidor a corta em ~51 s com um HTTP 500 genérico (medido em
+# 17/12/2026, 12 de 12 entre 50,4 e 53,1 s). Nelas, estourar o tempo não se
+# repete: levanta `EstouroDeTempo` e o `Motor` divide a janela.
+ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao",
+                    "/v1/pca/atualizacao")
 # 422 retenta, mas pouco: a spec o classifica como erro do cliente (sem
 # retry), e o incidente real que o pôs na lista acima foi um 422 espúrio
 # sob carga. Duas tentativas cobrem o espúrio; um 422 legítimo (parâmetro
@@ -384,6 +390,15 @@ class Cliente:
                              0 if pacing else espera,
                              min(tentativas, TENTATIVAS_429))
                     continue
+                duracao = time.monotonic() - inicio
+                if (e.code == 500 and self._config.dividir_janelas
+                        and caminho in ROTAS_DIVISIVEIS
+                        and duracao >= self._config.corte_lento_s):
+                    _log.warning("HTTP 500 em %s após %.0fs: estouro de tempo "
+                                 "do servidor", rota, duracao)
+                    raise EstouroDeTempo(
+                        f"HTTP 500 em {caminho} após {duracao:.0f}s — "
+                        "estouro de tempo do servidor") from e
                 teto = min(tentativas, TENTATIVAS_422) if e.code == 422 else tentativas
                 if e.code in HTTP_TRANSITORIOS and tentativa < teto - 1:
                     pedido = (_retry_after(e.headers, self._config.retry_after_teto)
@@ -424,6 +439,12 @@ class Cliente:
                 # cortada no meio) não é OSError — sem tratar aqui, escapa
                 # inteira e mata a coleta sem log nenhum do lado de quem
                 # chama.
+                if (self._config.dividir_janelas and caminho in ROTAS_DIVISIVEIS
+                        and (isinstance(e, TimeoutError)
+                             or "timed out" in str(e).lower())):
+                    raise EstouroDeTempo(
+                        f"o PNCP não respondeu em {self._timeout(tentativa)}s "
+                        f"em {caminho} — estouro de tempo") from e
                 if tentativa < tentativas - 1:
                     retentar(f"rede:{type(e).__name__}",
                              f"PNCP lento ou fora do ar em {caminho} "

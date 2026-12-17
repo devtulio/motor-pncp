@@ -127,7 +127,10 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
 - **Falha ≠ ausência.** 429, 5xx, timeout, resposta ilegível ou página
   vazia no meio de uma listagem nunca viram "não existe" — viram retry
   e, esgotado, `PncpErro`. Quem persiste não avança marca d'água sobre
-  uma falha parcial.
+  uma falha parcial. Exceção medida: em `contratos`, `atas` e `pca`, o
+  500 de ~51 s é o corte do servidor e repetir a mesma janela não
+  adianta — o motor a divide ao meio, até 1 dia (`EstouroDeTempo`,
+  `Config.dividir_janelas`).
 - **Contar sem paginar.** Volume de uma consulta se lê no envelope
   (`totalRegistros`), nunca baixando tudo (`contar_contratacoes`).
 - **Desistir por tempo, não por contagem.** Numa fila de milhares, falhas

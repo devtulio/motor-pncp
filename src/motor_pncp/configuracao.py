@@ -120,6 +120,20 @@ class Config:
     tempo já esperava — preserva a tolerância a tropeço isolado, só corta
     o caso em que a contagem passa MUITO disso."""
 
+    dividir_janelas: bool = True
+    """Nas rotas `/atualizacao` por CNPJ (contratos, atas, PCA), uma
+    janela que estoura o tempo do servidor (HTTP 500 depois de
+    `corte_lento_s`, ou tempo de espera esgotado) NÃO é repetida: o
+    `Motor` a divide ao meio e consulta cada metade, até 1 dia. Medido em
+    17/12/2026: o 500 vem do corte de ~51 s do servidor, e repetir a mesma
+    janela só gasta outros ~51 s. `False` volta ao comportamento anterior
+    (repetir a janela inteira)."""
+
+    corte_lento_s: float = 45
+    """Segundos: um HTTP 500 que demora pelo menos isto, numa rota
+    dividida por `dividir_janelas`, é estouro de tempo do servidor (os 12
+    medidos ficaram entre 50,4 e 53,1 s), não falha rápida."""
+
     repescagem_pausa: float = 45
     """Segundos de espera antes de repetir, uma única vez, as consultas
     que falharam numa fase em lote. Acima do maior bloqueio de 429 que o

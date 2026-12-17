@@ -13,7 +13,7 @@ import concurrent.futures
 import time
 import warnings
 from collections.abc import Iterable, Iterator
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from . import bcb
 from ._http import USER_AGENT_PADRAO, Cliente
@@ -27,7 +27,7 @@ from .dominio import (
     amd,
     janelas,
 )
-from .excecoes import ItensIndisponiveis, PncpErro, SyncCancelado
+from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
 from .tipos import Ata, Contratacao, Contrato, Item, Orgao, PlanoPca, Resultado, TermoAditivo
 
 BASE = "https://pncp.gov.br/api/consulta"
@@ -121,7 +121,7 @@ class Motor:
     # ── infraestrutura comum das fases baixadas em paralelo com disjuntor ─
 
     def _baixar_com_disjuntor(self, caminho, consultas, *, rotulo_fase, tipo,
-                              tamanho_pagina=500):
+                              tamanho_pagina=500, dividir=None):
         """Baixa uma lista de `(rótulo, params)` com disjuntor e beacon de
         progresso, gerando os registros (já embrulhados em `tipo`)
         conforme chegam.
@@ -146,6 +146,14 @@ class Motor:
         E as que nem foram tentadas), pra `Motor.refazer(erro)` repetir só
         elas. O que já foi gerado antes quem consome já processou (falha
         ≠ ausência; não avance sua marca d'água sobre uma falha parcial).
+
+        **Divisão da janela:** com `dividir=(chave_inicio, chave_fim)`, uma
+        consulta que levanta `EstouroDeTempo` (o corte de ~51 s do
+        servidor) não conta como falha nem é repetida: é trocada por duas
+        metades da mesma janela, consultadas na sequência, até 1 dia. Só
+        a janela de 1 dia que estoura segue como falha comum (repescagem,
+        `consultas_falhas`). Nenhum período fica de fora: as duas metades
+        cobrem exatamente a janela dividida.
         """
         disjuntor = Disjuntor(self._config)
         total = len(consultas)
@@ -153,11 +161,17 @@ class Motor:
         # janela); o índice viaja junto pra saber QUAL consulta voltou,
         # sem mudar o protocolo (rótulo, lote, erro) de `Cliente.baixar`
         pendentes = dict(enumerate(consultas))
+        proximo_indice = len(pendentes)
         primeiro_erro = None
         feitas = 0
+        estouraram = set()  # índices cuja última falha foi estouro de tempo
 
         def erro_final(mensagem):
-            erro = PncpErro(mensagem)
+            # só estouro de tempo (janelas de 1 dia que o servidor não
+            # conseguiu responder): subclasse, pra quem está por cima saber
+            # que repetir a fase inteira não adianta
+            so_estouro = bool(pendentes) and set(pendentes) <= estouraram
+            erro = (EstouroDeTempo if so_estouro else PncpErro)(mensagem)
             erro.consultas_falhas = [pendentes[i] for i in sorted(pendentes)]
             erro._refazer = (caminho, tamanho_pagina, rotulo_fase, tipo)
             return erro
@@ -172,44 +186,75 @@ class Motor:
                     f"que falharam, em {self._config.repescagem_pausa:.0f}s…")
                 self._cliente._dormir(self._config.repescagem_pausa)
             lote_atual = [(_Rotulo(r, i), p) for i, (r, p) in pendentes.items()]
-            gerador = self._cliente.baixar(self._base, caminho, lote_atual,
-                                           tamanho_pagina, com_medida=True)
-            try:
-                for rotulo, lote, erro, *resto in gerador:
-                    medida = resto[0] if resto else {}
-                    if passada == 1:
-                        feitas += 1
-                    # sai quando a consulta TERMINA: sem reticência (parecia
-                    # início) e com o erro, que antes não aparecia aqui
-                    self._cliente.avisar_progresso(
-                        f"{rotulo_fase} — {rotulo} ({feitas}/{total})"
-                        + (f" — falhou: {erro}" if erro else ""))
-                    self._cliente.emitir(
-                        "consulta_fim", rotulo_fase=rotulo_fase, rotulo=str(rotulo),
-                        indice=getattr(rotulo, "indice", None), total=total,
-                        passada=passada, registros=len(lote),
-                        erro=str(erro) if erro else None, **medida)
-                    if erro:
-                        primeiro_erro = primeiro_erro or f"{rotulo}: {erro}"
-                        if disjuntor.falha():
-                            mensagem = (
-                                f"{rotulo_fase}: parado após {disjuntor.seguidas} "
-                                f"falhas seguidas e {disjuntor.mudo_ha}min sem "
-                                f"nenhuma resposta boa — {len(pendentes)} "
-                                f"consultas por fazer — {primeiro_erro}")
+            while lote_atual:
+                metades_novas = []  # janelas que estouraram e viraram duas
+                gerador = self._cliente.baixar(self._base, caminho, lote_atual,
+                                               tamanho_pagina, com_medida=True)
+                try:
+                    for rotulo, lote, erro, *resto in gerador:
+                        medida = resto[0] if resto else {}
+                        indice = getattr(rotulo, "indice", None)
+                        filhas = (self._metades(pendentes[indice][1], dividir)
+                                  if erro and dividir and indice in pendentes
+                                  and isinstance(erro, EstouroDeTempo) else None)
+                        if passada == 1 and not filhas:
+                            feitas += 1
+                        # sai quando a consulta TERMINA: sem reticência (parecia
+                        # início) e com o erro, que antes não aparecia aqui
+                        self._cliente.avisar_progresso(
+                            f"{rotulo_fase} — {rotulo} ({feitas}/{total})"
+                            + (f" — falhou: {erro}" if erro else ""))
+                        self._cliente.emitir(
+                            "consulta_fim", rotulo_fase=rotulo_fase,
+                            rotulo=str(rotulo), indice=indice, total=total,
+                            passada=passada, registros=len(lote),
+                            erro=str(erro) if erro else None, **medida)
+                        if filhas:
+                            # estouro de tempo do servidor: não é falha (o
+                            # disjuntor não conta) nem se repete a mesma
+                            # janela; troca por duas metades
+                            del pendentes[indice]
+                            for rotulo_filha, params_filha in filhas:
+                                pendentes[proximo_indice] = (rotulo_filha, params_filha)
+                                metades_novas.append(
+                                    (_Rotulo(rotulo_filha, proximo_indice), params_filha))
+                                proximo_indice += 1
+                            total += 1
                             self._cliente.emitir(
-                                "disjuntor", rotulo_fase=rotulo_fase,
-                                mensagem=mensagem, seguidas=disjuntor.seguidas,
-                                mudo_min=disjuntor.mudo_ha,
-                                pendentes=len(pendentes))
-                            raise erro_final(mensagem)
-                        continue
-                    disjuntor.sucesso()
-                    pendentes.pop(getattr(rotulo, "indice", None), None)
-                    for raw in lote:
-                        yield tipo(raw)
-            finally:
-                gerador.close()
+                                "janela_dividida", rotulo_fase=rotulo_fase,
+                                rotulo=str(rotulo),
+                                metades=[[p[dividir[0]], p[dividir[1]]]
+                                         for _, p in filhas])
+                            self._cliente.avisar_progresso(
+                                f"{rotulo_fase} — {rotulo} estourou o tempo do "
+                                "servidor; dividindo a janela ao meio")
+                            continue
+                        if erro:
+                            if isinstance(erro, EstouroDeTempo):
+                                estouraram.add(indice)
+                            else:
+                                estouraram.discard(indice)
+                            primeiro_erro = primeiro_erro or f"{rotulo}: {erro}"
+                            if disjuntor.falha():
+                                mensagem = (
+                                    f"{rotulo_fase}: parado após {disjuntor.seguidas} "
+                                    f"falhas seguidas e {disjuntor.mudo_ha}min sem "
+                                    f"nenhuma resposta boa — {len(pendentes)} "
+                                    f"consultas por fazer — {primeiro_erro}")
+                                self._cliente.emitir(
+                                    "disjuntor", rotulo_fase=rotulo_fase,
+                                    mensagem=mensagem, seguidas=disjuntor.seguidas,
+                                    mudo_min=disjuntor.mudo_ha,
+                                    pendentes=len(pendentes))
+                                raise erro_final(mensagem)
+                            continue
+                        disjuntor.sucesso()
+                        pendentes.pop(indice, None)
+                        for raw in lote:
+                            yield tipo(raw)
+                finally:
+                    gerador.close()
+                lote_atual = metades_novas
             if not pendentes:
                 return
         raise erro_final(
@@ -237,6 +282,23 @@ class Motor:
             caminho, list(erro.consultas_falhas), rotulo_fase=rotulo_fase,
             tipo=tipo, tamanho_pagina=tamanho_pagina)
 
+    @staticmethod
+    def _metades(params, chaves):
+        """Divide ao meio a janela de datas de uma consulta: duas
+        `(rótulo, params)` que cobrem exatamente [início, fim], ou `None`
+        se a janela já tem 1 dia (ou as datas não são AAAAMMDD)."""
+        ini_chave, fim_chave = chaves
+        try:
+            a = datetime.strptime(params[ini_chave], "%Y%m%d").date()
+            b = datetime.strptime(params[fim_chave], "%Y%m%d").date()
+        except (KeyError, ValueError):
+            return None
+        if b <= a:
+            return None
+        meio = a + timedelta(days=(b - a).days // 2)
+        return [(amd(x), {**params, ini_chave: amd(x), fim_chave: amd(y)})
+                for x, y in ((a, meio), (meio + timedelta(days=1), b))]
+
     def _janela_generica(self, caminho, params_extra, inicio, fim, *, rotulo_fase,
                          tipo, chaves_data=("dataInicial", "dataFinal"),
                          tamanho_pagina=500):
@@ -246,9 +308,10 @@ class Motor:
         ini_chave, fim_chave = chaves_data
         consultas = [(amd(a), {**params_extra, ini_chave: amd(a), fim_chave: amd(b)})
                     for a, b in janelas(inicio, fim)]
-        yield from self._baixar_com_disjuntor(caminho, consultas,
-                                              rotulo_fase=rotulo_fase, tipo=tipo,
-                                              tamanho_pagina=tamanho_pagina)
+        yield from self._baixar_com_disjuntor(
+            caminho, consultas, rotulo_fase=rotulo_fase, tipo=tipo,
+            tamanho_pagina=tamanho_pagina,
+            dividir=chaves_data if self._config.dividir_janelas else None)
 
     # ── contratações ─────────────────────────────────────────────────────
 

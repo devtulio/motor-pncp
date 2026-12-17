@@ -18,6 +18,19 @@ class PncpErro(Exception):
     reclamação. `None` quando a resposta não trouxe."""
 
 
+class EstouroDeTempo(PncpErro):
+    """O servidor estourou o tempo de uma consulta por janela de datas.
+
+    Levantada (sem repetir a mesma chamada) pelas rotas `/atualizacao`
+    por CNPJ quando o PNCP responde HTTP 500 depois de
+    `Config.corte_lento_s` ou quando a chamada esgota o tempo de espera:
+    medido em 17/12/2026, esse 500 é o corte de ~51 s do servidor, e
+    repetir a MESMA janela só gasta outros ~51 s (a resposta de erro não
+    entra no cache do portal). O `Motor` trata este erro dividindo a
+    janela ao meio; só se a janela já tem 1 dia ele vira falha comum.
+    """
+
+
 class SyncCancelado(Exception):
     """Quem chama pediu para parar a coleta.
 

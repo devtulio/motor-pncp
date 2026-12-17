@@ -241,6 +241,8 @@ medidos contra o PNCP real como default.
 | `falhas_consecutivas_limite` | `5` | Falhas seguidas a partir das quais o disjuntor passa a olhar o tempo sem sucesso. |
 | `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
 | `falhas_seguidas_teto` | `40` | Teto absoluto: desiste mesmo com o relógio aberto. Cobre a falha barata (escada curta durante storm), em que só o tempo deixaria mastigar a fila inteira. |
+| `dividir_janelas` | `True` | Desde 1.14.0. Nas rotas `/atualizacao` por CNPJ (`contratos`, `atas`, `pca`), uma janela que **estoura o tempo do servidor** (HTTP 500 depois de `corte_lento_s`, ou tempo de espera esgotado) não é repetida: o motor a divide ao meio e consulta cada metade, até 1 dia. Ver [Janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor). `False` volta a repetir a janela inteira. |
+| `corte_lento_s` | `45` (s) | Desde 1.14.0. Um HTTP 500 que demora pelo menos isto, numa rota dividida por `dividir_janelas`, é estouro de tempo do servidor (os 12 medidos em 17/12/2026 ficaram entre 50,4 e 53,1 s). Um 500 mais rápido segue como falha transitória e é repetido. |
 | `repescagem_pausa` | `45` (s) | Espera antes de repetir, uma única vez, as consultas que falharam numa fase em lote. Só corre quando houve falha. |
 | `janela_operacional` | `300` (s) | Avisos de retry da mesma causa ficam agrupados dentro desta janela. |
 
@@ -258,6 +260,11 @@ classe de 5 req / 5 s, devolveu 429 na 8ª chamada espaçada de 1,5 s (7
 respostas 200 antes; no máximo 4 chamadas em qualquer 5 s) — ela se
 comportou como 5 req / 15 s ou como balde único do host. Por isso o motor
 mantém 3 s para o host inteiro e **não** separa o ritmo por rota.
+
+**Medido em 17/12/2026:** `/v1/contratos/atualizacao` com `cnpjOrgao` respondeu
+HTTP 500 em 50,4–53,1 s (12 de 12) para janelas de 30 dias ou mais na época
+recente, e uma janela de 7 dias chegou a 21 s; atas e PCA, sem problema.
+Tratamento: [janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor).
 
 O PNCP não recomenda horário nem frequência única para coleta volumosa,
 mas tem **manutenção diária das 4h às 5h** (horário de Brasília; resposta
@@ -305,6 +312,7 @@ precisa de um `datetime` de verdade (ver abaixo).
 | Exceção | Quando |
 |---|---|
 | `PncpErro` | Falha de comunicação após esgotar as tentativas, ou fase abortada pelo disjuntor. Base de todas as outras. Numa fase em lote traz `consultas_falhas` — lista de `(rótulo, params)` que falharam ou nem foram tentadas — pra `Motor.refazer(erro)`; nos demais casos a lista é vazia. |
+| `EstouroDeTempo` | Desde 1.14.0. **Herda de `PncpErro`.** O servidor estourou o tempo de uma consulta por janela de datas (HTTP 500 lento ou tempo esgotado em `contratos`/`atas`/`pca`). Dentro do motor vira divisão da janela; chega a você só quando **todas** as falhas que sobraram são janelas de 1 dia que o servidor não conseguiu responder (divisão esgotada). Nesse caso repetir a fase inteira não adianta: use `consultas_falhas`/`refazer` mais tarde, ou deixe pra próxima sincronização. |
 | `SyncCancelado` | Você levantou de dentro do `progresso` pra interromper a coleta. **Não herda de `PncpErro`** — se herdasse, um `except PncpErro` engoliria o cancelamento. |
 | `ItensIndisponiveis` | 404 numa listagem de UM registro específico (itens de uma contratação, termos de um contrato). Não é "sem registro" — é o portal ocupado; não marque como concluído. |
 
@@ -563,6 +571,7 @@ execução e contagem.
 | `manutencao` | Desde 1.13.0. O motor vai esperar a janela de manutenção do PNCP (4h–5h, Brasília) terminar antes de pedir | `espera_s` (segundos até as 5h) |
 | `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |
 | `repescagem` | A fase vai repetir as consultas que falharam | `rotulo_fase`, `pendentes`, `pausa_s` |
+| `janela_dividida` | Desde 1.14.0. Uma consulta por janela estourou o tempo do servidor e foi trocada por duas metades | `rotulo_fase`, `rotulo` (da consulta dividida), `metades` (`[[início, fim], [início, fim]]`, AAAAMMDD) |
 | `disjuntor` | O disjuntor desistiu da fase | `rotulo_fase`, `mensagem` (o texto do `PncpErro`), `seguidas`, `mudo_min`, `pendentes` |
 
 O texto do `progresso` mudou junto, compatível com quem lê `(N/M)`: o fim
@@ -602,6 +611,31 @@ avancar_marca_dagua()
 O que já foi gerado antes do erro você já gravou; `refazer` só traz o
 que faltou. A regra de sempre continua: marca d'água só avança quando
 uma passada termina sem erro.
+
+### Janela que estoura o tempo do servidor
+
+Desde a 1.14.0. Em `contratos`, `atas` e `pca` (rotas `/atualizacao` por
+CNPJ) o PNCP pode cortar a consulta em cerca de 51 s e responder **HTTP 500**
+genérico. Medido em 17/12/2026 (48 chamadas, 3 órgãos, nenhum 429): o tempo
+**não** acompanha o número de registros nem o porte do órgão, não é
+monótono no tamanho da janela, e a resposta de erro **não entra no cache**
+do portal — repetir a mesma janela só gasta outros ~51 s de servidor. Por
+isso, nessas três rotas o motor não repete esse caso:
+
+1. a consulta que levanta `EstouroDeTempo` (500 de pelo menos
+   `corte_lento_s`, ou tempo de espera esgotado) é trocada por **duas
+   metades** da mesma janela, que cobrem exatamente o mesmo período;
+2. cada metade pode se dividir de novo, até 1 dia;
+3. a divisão **não conta como falha** para o disjuntor e emite o evento
+   `janela_dividida`;
+4. uma janela de **1 dia** que ainda estoura é falha comum (repescagem,
+   `consultas_falhas`, `refazer`). Se só sobrarem falhas desse tipo, o erro
+   final é `EstouroDeTempo` (subclasse de `PncpErro`): sua repescagem pode
+   tratá-lo à parte, sem refazer a divisão inteira.
+
+O 500 **rápido** (menos de `corte_lento_s`) e as demais rotas seguem como
+antes. Custo: cada estouro gasta uma tentativa de ~30–51 s antes de dividir;
+`dividir_janelas=False` desliga tudo isso.
 
 ### O "disjuntor" não é um circuit breaker
 
