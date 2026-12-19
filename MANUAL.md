@@ -504,6 +504,21 @@ O custo é tempo: uma consulta à API de Consulta a cada 3 s. Na prática o
 portal costuma demorar mais do que isso para responder, e a diferença é
 pequena.
 
+### Certificado de `pncp.gov.br` sem o próprio nome
+
+Desde a 1.15.3. Em 19/12/2026 o certificado publicado passou a listar só
+`www.pncp.gov.br`. Quando a conferência normal acusa que o **nome não
+confere** em `pncp.gov.br`, o motor abre outra conexão com o mesmo endereço e
+confere o nome `www.pncp.gov.br`. A verificação continua completa (emissor,
+validade e nome): certificado vencido, desconhecido ou de outro host é
+recusado. Não há opção a ligar: a conferência normal vem sempre primeiro, e
+quando o PNCP corrigir o certificado o desvio deixa de ser usado. Enquanto
+durar o defeito, cada requisição custa uma conexão recusada a mais, e o log
+`motor_pncp` registra o desvio em `DEBUG`.
+
+Isto vale só para as chamadas feitas pelo motor. Código seu que chame o PNCP
+por fora, e links abertos no navegador, continuam falhando até a correção.
+
 ### Cancelamento cooperativo
 
 ```python

@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [1.15.3] — 2026-12-19
+
+### Fixed
+- Em 19/12/2026 o certificado de `pncp.gov.br` passou a listar só
+  `www.pncp.gov.br`, e toda consulta falhava. Quando a conferência normal
+  acusa **nome que não confere** nesse host, o motor reconecta conferindo o
+  nome `www.pncp.gov.br` (mesmo servidor, verificação completa: emissor,
+  validade e nome). O endereço chamado não muda, e a conferência normal vem
+  sempre primeiro: corrigido o certificado, o desvio deixa de ser usado.
+  Certificado vencido, de emissor desconhecido ou de outro host continua
+  recusado.
+
 ## [1.15.2] — 2026-12-17
 
 ### Fixed

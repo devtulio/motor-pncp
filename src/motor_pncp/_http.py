@@ -20,7 +20,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from . import _ritmo
+from . import _ritmo, _tls
 from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
 from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
@@ -381,7 +381,7 @@ class Cliente:
                 req = urllib.request.Request(
                     url, headers={"User-Agent": self._user_agent,
                                   "Accept": "application/json"})
-                with urllib.request.urlopen(req, timeout=self._timeout(tentativa)) as resp:
+                with _tls.abrir(req, self._timeout(tentativa)) as resp:
                     # resposta boa é o contrapeso dos bloqueios: sem contar
                     # as que dão certo, o paralelismo/tentativas adaptativos
                     # não sabem se alguns 429 numa janela são o portal
