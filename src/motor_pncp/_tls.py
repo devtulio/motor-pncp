@@ -17,19 +17,18 @@ _NOME_NAO_CONFERE = 62  # X509_V_ERR_HOSTNAME_MISMATCH
 _log = logging.getLogger("motor_pncp")
 
 
-class _ContextoWWW(ssl.SSLContext):
-    """Verificação completa (cadeia, validade e nome), conferindo o nome
-    `www.pncp.gov.br` no lugar do host do endereço."""
-
-    def wrap_socket(self, sock, *args, **kwargs):
-        kwargs["server_hostname"] = _NOME_ALTERNATIVO
-        return super().wrap_socket(sock, *args, **kwargs)
-
-
 def _contexto_www():
-    ctx = _ContextoWWW(ssl.PROTOCOL_TLS_CLIENT)  # já exige certificado e nome
-    ctx.load_default_certs()
+    """O contexto padrão do `urlopen` (cadeia, validade, nome e o rigor de
+    cada versão do Python), só conferindo o nome `www.pncp.gov.br`."""
+    ctx = ssl.create_default_context()
     ctx.set_alpn_protocols(["http/1.1"])
+    original = ctx.wrap_socket
+
+    def wrap_socket(sock, *args, **kwargs):
+        kwargs["server_hostname"] = _NOME_ALTERNATIVO
+        return original(sock, *args, **kwargs)
+
+    ctx.wrap_socket = wrap_socket
     return ctx
 
 

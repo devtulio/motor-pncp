@@ -6,7 +6,7 @@ import urllib.request
 import pytest
 from conftest import resposta_json
 
-from motor_pncp import PncpErro, _tls
+from motor_pncp import PncpErro
 from motor_pncp._http import Cliente
 from motor_pncp._resiliencia import Adaptativo
 from motor_pncp.configuracao import Config
@@ -49,20 +49,19 @@ def test_certificado_certo_nao_usa_o_desvio(chamadas):
     assert contextos == [None]
 
 
-def test_nome_que_nao_confere_repete_conferindo_pelo_www(chamadas):
+def test_nome_que_nao_confere_repete_conferindo_pelo_www(chamadas, monkeypatch):
     fila, contextos = chamadas
     fila.extend([erro_tls(), resposta_json({"ok": 1})])
-    assert pedir() == {"ok": 1}
-    assert contextos[0] is None
-    ctx = contextos[1]
-    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
-
-
-def test_o_contexto_troca_so_o_nome_conferido(monkeypatch):
     visto = {}
     monkeypatch.setattr(ssl.SSLContext, "wrap_socket",
                         lambda self, sock, *a, **k: visto.update(k))
-    _tls._contexto_www().wrap_socket(object(), server_hostname="pncp.gov.br")
+    assert pedir() == {"ok": 1}
+    assert contextos[0] is None
+    ctx, padrao = contextos[1], ssl.create_default_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
+    assert ctx.verify_flags == padrao.verify_flags  # o mesmo rigor do caminho normal
+    # o contexto que foi de fato usado troca o nome conferido
+    ctx.wrap_socket(object(), server_hostname="pncp.gov.br")
     assert visto["server_hostname"] == "www.pncp.gov.br"
 
 
