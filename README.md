@@ -146,6 +146,9 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
   pausa inteira no 429, espera da manutenção diária do PNCP (4h–5h) e
   coordenação entre processos da mesma máquina — o que o PNCP pediu,
   porque o limite dele é por IP.
+- **Certificado do portal sem o próprio nome.** Se `pncp.gov.br` apresentar um
+  certificado que só lista `www.pncp.gov.br`, o motor confere por esse nome,
+  com verificação completa ([manual](MANUAL.md#certificado-de-pncpgovbr-sem-o-próprio-nome)).
 - **Nunca ficar mudo.** Toda espera de retry avisa (`progresso`), com
   avisos da mesma causa agrupados por janela pra não inundar; para contar,
   o callback `evento` traz cada tentativa e cada consulta, sem agrupar.

@@ -516,6 +516,9 @@ quando o PNCP corrigir o certificado o desvio deixa de ser usado. Enquanto
 durar o defeito, cada requisição custa uma conexão recusada a mais, e o log
 `motor_pncp` registra o desvio em `DEBUG`.
 
+A segunda conexão respeita o proxy das variáveis de ambiente, mas não um
+`opener` instalado pelo seu código com `urllib.request.install_opener`.
+
 Isto vale só para as chamadas feitas pelo motor. Código seu que chame o PNCP
 por fora, e links abertos no navegador, continuam falhando até a correção.
 
