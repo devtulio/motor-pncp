@@ -92,7 +92,7 @@
       "col": 3,
       "type": "cloud",
       "label": "urlopen",
-      "sublabel": "timeout 30 → 90 s",
+      "sublabel": "30→90 s · nome via www",
       "width": 140
     },
     {
