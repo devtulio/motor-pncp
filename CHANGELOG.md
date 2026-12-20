@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `Motor.consultar_contratacao(cnpj, ano, sequencial)`: uma `Contratacao`
+  pela rota de Consulta, sem baixar a janela; `None` se o portal não a tem.
+
 ## [1.15.3] — 2026-12-19
 
 ### Fixed

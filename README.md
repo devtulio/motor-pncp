@@ -21,7 +21,7 @@ Cobertura atual: contratações (`contratacoes`), itens e resultados
 homologados (`itens_e_resultados`), contratos/atas/PCA de um órgão
 (`contratos`/`atas`/`pca`), contratações de um órgão por CNPJ
 (`contratacoes_do_orgao`), contratações de uma UF (`contratacoes_da_uf`), termos aditivos (`termos_aditivos`), consulta
-de órgão (`consultar_orgao`), conferência da tabela de modalidades (`modalidades_ativas`), IPCA (função `ipca`, fora do `Motor` desde
+de órgão (`consultar_orgao`), de uma contratação (`consultar_contratacao`), conferência da tabela de modalidades (`modalidades_ativas`), IPCA (função `ipca`, fora do `Motor` desde
 1.2.0) e um health-check barato do portal (`sonda`, 1 requisição, 1
 tentativa — pra decidir em segundos se vale iniciar uma coleta).
 

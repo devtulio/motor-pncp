@@ -164,6 +164,12 @@ inteiro de vez em quando — a cadência é decisão sua.
 
 Registro do CNPJ no PNCP — `None` se o CNPJ não existe no portal.
 
+### `consultar_contratacao(cnpj, ano, sequencial) -> Contratacao | None`
+
+Uma contratação pelo órgão, ano e sequencial, sem baixar a janela — `None` se
+o portal não a tem. Serve, por exemplo, para saber a modalidade
+(`modalidade_id`) da compra de origem de uma ata.
+
 ### `itens_da_compra(cnpj, ano, sequencial) -> Iterator[Item]`
 
 Itens de uma contratação (página vazia = fim, em qualquer posição — além do fim o portal devolve `[]`). Levanta `ItensIndisponiveis` em 404 — não é o

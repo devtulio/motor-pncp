@@ -522,6 +522,13 @@ class Motor:
         raw = self._cliente.get(self._base_pncp, f"/v1/orgaos/{cnpj}", {})
         return Orgao(raw) if raw else None
 
+    def consultar_contratacao(self, cnpj, ano, sequencial) -> Contratacao | None:
+        """UMA `Contratacao` pelo órgão, ano e sequencial (API de Consulta),
+        sem baixar a janela — `None` se o portal não a tem."""
+        raw = self._cliente.get(
+            self._base, f"/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}", {})
+        return Contratacao(raw) if raw else None
+
     def modalidades_ativas(self) -> dict[int, str]:
         """Tabela viva de modalidades do PNCP (`/v1/modalidades`): código →
         nome, só as ativas. Serve para conferir se `MODALIDADES` ficou para

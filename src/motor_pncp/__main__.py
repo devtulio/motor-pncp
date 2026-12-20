@@ -81,6 +81,10 @@ def main(argv=None):
         _, s2 = _fase("atas", lambda: len(list(motor.atas(cnpj, inicio, fim))))
         _, s3 = _fase("pca", lambda: len(list(motor.pca(cnpj, inicio, fim))))
         consulta += [s1, s2, s3]
+        c = lista[0]
+        _, s4 = _fase("consultar_contratacao", lambda: (lambda x: x and x.numero_controle)(
+            motor.consultar_contratacao(cnpj, c.ano, c.sequencial)))
+        consulta.append(s4)
 
     print("\nhost api/pncp:")
     if cnpj:

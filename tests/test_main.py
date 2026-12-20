@@ -42,6 +42,9 @@ class MotorFake:
             raise PncpErro("HTTP 503")
         return None
 
+    def consultar_contratacao(self, cnpj, ano, sequencial):
+        return None
+
     def itens_e_resultados(self, alvo, *, on_erro=None):
         for c in alvo:
             if self.pncp_fora:
@@ -63,7 +66,7 @@ def test_codigo_de_saida_reflete_falha_por_host(monkeypatch, capsys, pncp_fora, 
     monkeypatch.setattr(cli, "ipca", ipca_fake)
     assert cli.main(["3553401", "--dias", "30", "--silencioso"]) == esperado
     saida = capsys.readouterr().out
-    assert "api/consulta: 6/6 ok" in saida
+    assert "api/consulta: 7/7 ok" in saida
     assert ("api/pncp: 1/3 ok" in saida) is pncp_fora
     assert ("api/pncp: 3/3 ok" in saida) is not pncp_fora
     assert ("0 de 1 concluída" in saida) is pncp_fora
