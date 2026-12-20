@@ -768,10 +768,10 @@ de que não há resultado se a chamada falhou antes.
 
 ### 404 em registro único é zona cinzenta
 
-`consultar_orgao` e `resultado_do_item` devolvem `None` em 404 — para
+`consultar_orgao`, `consultar_contratacao` e `resultado_do_item` devolvem `None` em 404 — para
 esses endpoints o portal usa 404 como "não existe". Mas um 404 sob carga
 existe (é por isso que as listagens o retentam). Não grave esse `None`
-como verdade eterna: um órgão "inexistente" ou um item "sem resultado"
+como verdade eterna: um órgão ou uma contratação "inexistente", ou um item "sem resultado"
 merecem nova consulta na próxima sincronização, não um carimbo
 definitivo.
 

@@ -6,7 +6,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ### Added
 - `Motor.consultar_contratacao(cnpj, ano, sequencial)`: uma `Contratacao`
-  pela rota de Consulta, sem baixar a janela; `None` se o portal não a tem.
+  pela rota de Consulta, sem baixar a janela; `None` se o portal não a tem (404: sob carga pode ser passageiro, não grave
+  como definitivo).
 
 ## [1.15.3] — 2026-12-19
 

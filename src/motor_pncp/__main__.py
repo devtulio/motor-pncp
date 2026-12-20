@@ -81,9 +81,15 @@ def main(argv=None):
         _, s2 = _fase("atas", lambda: len(list(motor.atas(cnpj, inicio, fim))))
         _, s3 = _fase("pca", lambda: len(list(motor.pca(cnpj, inicio, fim))))
         consulta += [s1, s2, s3]
-        c = lista[0]
-        _, s4 = _fase("consultar_contratacao", lambda: (lambda x: x and x.numero_controle)(
-            motor.consultar_contratacao(cnpj, c.ano, c.sequencial)))
+        def _contratacao():
+            # a mesma de onde saiu o cnpj; ela existe, então None é falha
+            c = next(c for c in lista if c.orgao_cnpj)
+            x = motor.consultar_contratacao(cnpj, c.ano, c.sequencial)
+            if x is None:
+                raise PncpErro(f"{c.numero_controle} voltou sem registro")
+            return x.numero_controle
+
+        _, s4 = _fase("consultar_contratacao", _contratacao)
         consulta.append(s4)
 
     print("\nhost api/pncp:")

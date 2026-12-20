@@ -14,6 +14,8 @@ CONTRATACAO = Contratacao({
 
 
 class MotorFake:
+    sumiu = False
+
     """Portal saudável em api/consulta e BCB; api/pncp configurável."""
 
     def __init__(self, *, progresso=None, pncp_fora=False, diverge=False):
@@ -43,7 +45,8 @@ class MotorFake:
         return None
 
     def consultar_contratacao(self, cnpj, ano, sequencial):
-        return None
+        assert (cnpj, ano, sequencial) == ("1", 2026, 1)
+        return None if self.sumiu else CONTRATACAO
 
     def itens_e_resultados(self, alvo, *, on_erro=None):
         for c in alvo:
@@ -70,6 +73,14 @@ def test_codigo_de_saida_reflete_falha_por_host(monkeypatch, capsys, pncp_fora, 
     assert ("api/pncp: 1/3 ok" in saida) is pncp_fora
     assert ("api/pncp: 3/3 ok" in saida) is not pncp_fora
     assert ("0 de 1 concluída" in saida) is pncp_fora
+
+
+def test_contratacao_que_some_reprova_a_fase(monkeypatch, capsys):
+    monkeypatch.setattr(MotorFake, "sumiu", True)
+    monkeypatch.setattr(cli, "Motor", MotorFake)
+    monkeypatch.setattr(cli, "ipca", ipca_fake)
+    assert cli.main(["3553401", "--dias", "30", "--silencioso"]) == 1
+    assert "api/consulta: 6/7 ok" in capsys.readouterr().out
 
 
 def test_help_nao_quebra():
