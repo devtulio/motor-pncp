@@ -40,7 +40,7 @@ requisição. Detalhes no [MANUAL.md](MANUAL.md), que traz também três
 [diagramas](MANUAL.md#diagramas): uma requisição, a fase em lote e a
 fronteira com quem consome.
 
-![O que é do motor, o que é de quem consome e os três hosts externos](docs/diagramas/fronteira.png)
+![O que é do motor, o que é de quem consome e os três hosts externos](docs/diagramas/fronteira-readme.png)
 
 ## Uso
 
