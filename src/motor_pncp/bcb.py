@@ -56,7 +56,8 @@ def igpm(inicio: str | None = None, *, config: Config = Config(),
     Fonte: Banco Central (série SGS 189), que publica o índice calculado
     pela FGV. Conferido em 21/12/2026: o acumulado de 2020 (23,14%) e o de
     2021 (17,79%) calculados sobre a série batem, a menos de arredondamento,
-    com o que a FGV divulgou.
+    com o que a FGV divulgou (23,14% e 17,78%, de memória do autor, sem
+    consulta a fonte).
     """
     return _serie_mensal(189, inicio, config, user_agent)
 
@@ -67,7 +68,8 @@ def incc_m(inicio: str | None = None, *, config: Config = Config(),
     formato e com a mesma regra de `inicio` incremental do `ipca`.
 
     Fonte: Banco Central (série SGS 7456), que publica o índice calculado
-    pela FGV. A correspondência número ↔ INCC-M vem de portal de terceiros;
+    pela FGV. O acumulado de 2021 (14,03%) bate com o divulgado pela FGV segundo a
+    imprensa; o portal de terceiros nomeia a série 7456 como INCC-M;
     o nome oficial da série no SGS não foi lido na página do Banco Central.
     O INCC-DI é outra série (SGS 192), que este módulo não expõe.
     """

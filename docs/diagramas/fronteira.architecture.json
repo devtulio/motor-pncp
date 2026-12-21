@@ -127,8 +127,8 @@
     {
       "id": "ipca",
       "type": "backend",
-      "label": "ipca()",
-      "sublabel": "cliente próprio",
+      "label": "Índices do BCB",
+      "sublabel": "ipca · igpm · incc_m",
       "row": 1,
       "col": 4,
       "size": [
@@ -164,7 +164,7 @@
       "id": "bcb",
       "type": "external",
       "label": "Banco Central",
-      "sublabel": "SGS 433 (IPCA)",
+      "sublabel": "SGS 433 · 189 · 7456",
       "row": 2,
       "col": 4,
       "size": [

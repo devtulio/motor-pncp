@@ -225,14 +225,14 @@ semanas depois da publicação original). `None` só na primeira vez.
 
 Desde a 1.17.0. Funções de módulo, com a mesma assinatura, a mesma saída
 (`{"competencia": "aaaa-mm", "variacao": float}`) e a mesma regra de
-`inicio` incremental do `ipca` (inclusive os 60 dias de folga: a FGV
-também revisa o mês corrente):
+`inicio` incremental do `ipca` (inclusive os 60 dias de folga, mantidos
+por precaução: não verifiquei se a FGV revisa o mês já divulgado):
 
 | Função | Índice | Série do Banco Central (SGS) | Como foi conferida |
 |---|---|---|---|
 | `ipca` | IPCA | 433 | desde a 1.0 |
-| `igpm` | IGP-M (FGV) | 189 | acumulado de 2020 (23,14%) e de 2021 (17,79%) calculado sobre a série bate, a menos de arredondamento, com o que a FGV divulgou (23,14% e 17,78%), de memória do autor, sem consulta à FGV nesta sessão |
-| `incc_m` | INCC-M (FGV) | 7456 | número ↔ nome vem de portal de terceiros; acumulados calculados (2020: 8,68%; 2021: 14,03%) não foram cotejados com a FGV; o nome oficial no SGS não foi lido na página do Banco Central |
+| `igpm` | IGP-M (FGV) | 189 | acumulado de 2020 (23,14%) e de 2021 (17,79%) calculado sobre a série bate, a menos de arredondamento, com o que a FGV divulgou (23,14% e 17,78%, de memória do autor, sem consulta a fonte nesta sessão) |
+| `incc_m` | INCC-M (FGV) | 7456 | acumulado de 2021 calculado sobre a série (14,03%) é o divulgado pela FGV segundo a imprensa (Agência Brasil, 21/12/2021); o de 2020 dá 8,68% contra 8,66% noticiado (efeito de somar valores já arredondados); portal de terceiros nomeia a série 7456 como INCC-M; o nome oficial no SGS não foi lido na página do Banco Central |
 
 O INCC-DI é outra série (SGS 192) e o motor não a expõe. Quem cita o número
 da série numa peça deve saber a coluna «Como foi conferida». A licença das
@@ -258,7 +258,7 @@ medidos contra o PNCP real como default.
 | `intervalo_min` | `1.1` (s) | Intervalo mínimo entre requisições ao mesmo host, exceto a API de Consulta. Vale entre threads e, com `ritmo_compartilhado`, entre processos. |
 | `intervalo_consulta` | `3.0` (s) | Intervalo mínimo na API de Consulta (`/api/consulta`), que tem limites mais apertados (mapa abaixo). |
 | `bloqueio_429` | `40` (s) | Espera depois de um HTTP 429 sem `Retry-After`; vale para todo processo que compartilha o ritmo. |
-| `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição **ao PNCP** (o Banco Central do `ipca` não espera; acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. a espera não conta como tempo sem sucesso do disjuntor. `False` desliga. |
+| `esperar_manutencao` | `True` | Desde 1.13.0. Entre 4h e 5h (horário de Brasília) o PNCP está em manutenção: o motor dorme até as 5h antes de cada requisição **ao PNCP** (o Banco Central de `ipca`, `igpm` e `incc_m` não espera; acorda com `cancelado`), avisa no `progresso` e emite o evento `manutencao`, em vez de gastar tentativas. A chamada sem pacing (`sonda`) não espera. a espera não conta como tempo sem sucesso do disjuntor. `False` desliga. |
 | `ritmo_compartilhado` | `True` | Coordena intervalo e bloqueio entre processos da mesma máquina, por arquivo em `~/.motor_pncp/`. |
 | `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. Desde 1.15.2 nenhuma espera lida deles passa de 15 min (ou de `bloqueio_429`/`retry_after_teto`, se maiores): valor não finito conta como 0 e bloqueio ou última requisição no futuro (relógio que andou adiantado, arquivo corrompido) é contido nesse teto, em vez de parar todos os processos que dividem a pasta. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
@@ -898,10 +898,13 @@ lógica; só uma chamada real prova que o envelope ainda se chama
 O resumo separa por host, porque eles caem independentemente:
 
 | Host | Fases | 2026-09-06 | 2026-09-07 | 2026-09-08 | 2026-09-19 | 2026-12-08 | 2026-12-09 | 2026-12-08 | 2026-12-09 |
-|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|
 | `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, 7/7; a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
 | `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3 e v1.16.0, com a fase `modalidades`: 20 iguais) |
-| Banco Central | `ipca`, `igpm`, `incc_m` (estas duas desde 1.17.0) | ok | ok | ok | ok | ok | ok |
+| Banco Central | `ipca` | ok | ok | ok | ok | ok | ok |
+
+Desde a 1.17.0, `igpm` e `incc_m` não fazem parte do diagnóstico do CLI: foram
+conferidas à parte em 21/12/2026 contra o Banco Central (3 competências cada).
 
 Leitura do dia 06: motor íntegro, portal parcialmente fora — sem código
 de retry/timeout que extraia dado de um endpoint que não responde;

@@ -43,3 +43,29 @@ def test_linha_estranha_nao_derruba_a_serie(monkeypatch, funcao, codigo):
 def test_resposta_vazia_gera_nada(monkeypatch, funcao, codigo):
     monkeypatch.setattr(Cliente, "get", lambda self, *a, **k: None)
     assert list(funcao()) == []
+
+
+@pytest.mark.parametrize("funcao, codigo", SERIES)
+def test_chamar_sem_iterar_nao_faz_requisicao(monkeypatch, funcao, codigo):
+    def get_fake(self, *a, **k):
+        raise AssertionError("requisição antes de iterar")
+
+    monkeypatch.setattr(Cliente, "get", get_fake)
+    funcao()  # só criar o gerador não pode consultar nada
+
+
+@pytest.mark.parametrize("funcao, codigo", SERIES)
+def test_config_e_user_agent_chegam_ao_cliente(monkeypatch, funcao, codigo):
+    from motor_pncp import Config
+    vistos = []
+    original = Cliente.__init__
+
+    def init_fake(self, adaptativo, **kw):
+        vistos.append((kw.get("config"), kw.get("user_agent")))
+        original(self, adaptativo, **kw)
+
+    monkeypatch.setattr(Cliente, "__init__", init_fake)
+    monkeypatch.setattr(Cliente, "get", lambda self, *a, **k: [])
+    cfg = Config(sem_sucesso_limite=77)
+    list(funcao(config=cfg, user_agent="teste/1"))
+    assert vistos == [(cfg, "teste/1")]

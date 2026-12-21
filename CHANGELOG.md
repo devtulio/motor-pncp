@@ -8,8 +8,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - `igpm(inicio=None)` (IGP-M, FGV, SGS 189) e `incc_m(inicio=None)` (INCC-M,
   FGV, SGS 7456): variação mensal no mesmo formato e com a mesma regra de
   `inicio` incremental do `ipca`, pelo cliente próprio do Banco Central.
-  O IGP-M foi conferido pelos acumulados anuais; o INCC-M, só por portal
-  de terceiros (a docstring e o MANUAL dizem o grau de cada conferência). O INCC-DI (SGS 192) não foi incluído.
+  Ambos foram conferidos pelos acumulados anuais contra números de
+  memória (IGP-M) ou da imprensa (INCC-M); o nome oficial das séries não
+  foi lido no site do Banco Central. A docstring e o MANUAL dizem o grau de
+  cada conferência. O INCC-DI (SGS 192) não foi incluído.
 
 ## [1.16.0] — 2026-12-20
 
