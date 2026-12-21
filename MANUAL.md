@@ -221,6 +221,24 @@ guarde isso e passe **60 dias antes** da última sincronização (não 1
 dia, como nas outras janelas: o BCB revisa o índice do mês corrente por
 semanas depois da publicação original). `None` só na primeira vez.
 
+### `igpm(inicio=None)` e `incc_m(inicio=None)` — índices da FGV pelo Banco Central
+
+Desde a 1.17.0. Funções de módulo, com a mesma assinatura, a mesma saída
+(`{"competencia": "aaaa-mm", "variacao": float}`) e a mesma regra de
+`inicio` incremental do `ipca` (inclusive os 60 dias de folga: a FGV
+também revisa o mês corrente):
+
+| Função | Índice | Série do Banco Central (SGS) | Como foi conferida |
+|---|---|---|---|
+| `ipca` | IPCA | 433 | desde a 1.0 |
+| `igpm` | IGP-M (FGV) | 189 | acumulado de 2020 (23,14%) e de 2021 (17,79%) calculado sobre a série bate, a menos de arredondamento, com o que a FGV divulgou (23,14% e 17,78%), de memória do autor, sem consulta à FGV nesta sessão |
+| `incc_m` | INCC-M (FGV) | 7456 | número ↔ nome vem de portal de terceiros; acumulados calculados (2020: 8,68%; 2021: 14,03%) não foram cotejados com a FGV; o nome oficial no SGS não foi lido na página do Banco Central |
+
+O INCC-DI é outra série (SGS 192) e o motor não a expõe. Quem cita o número
+da série numa peça deve saber a coluna «Como foi conferida». A licença das
+séries da FGV republicadas pelo Banco Central não foi encontrada em fonte
+oficial: os termos de uso ficam nos sites das instituições.
+
 ---
 
 ## Config
@@ -883,7 +901,7 @@ O resumo separa por host, porque eles caem independentemente:
 |---|---|---|---|---|---|---|---|
 | `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, 7/7; a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
 | `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3 e v1.16.0, com a fase `modalidades`: 20 iguais) |
-| Banco Central | `ipca` | ok | ok | ok | ok | ok | ok |
+| Banco Central | `ipca`, `igpm`, `incc_m` (estas duas desde 1.17.0) | ok | ok | ok | ok | ok | ok |
 
 Leitura do dia 06: motor íntegro, portal parcialmente fora — sem código
 de retry/timeout que extraia dado de um endpoint que não responde;

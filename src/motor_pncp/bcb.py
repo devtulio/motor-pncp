@@ -16,6 +16,23 @@ from .dominio import DATA_INICIO_PNCP
 URL_BCB = "https://api.bcb.gov.br"
 
 
+def _serie_mensal(codigo: int, inicio: str | None, config: Config,
+                  user_agent: str) -> Iterator[dict]:
+    inicio = inicio or f"01/01/{DATA_INICIO_PNCP.year}"
+    cliente = Cliente(Adaptativo(config), config=config, user_agent=user_agent)
+    dados = cliente.get(URL_BCB, f"/dados/serie/bcdata.sgs.{codigo}/dados",
+                        {"formato": "json", "dataInicial": inicio})
+    if dados is None:
+        return
+    for linha in dados:
+        try:
+            dia, mes, ano = linha["data"].split("/")
+            variacao = float(linha["valor"])
+        except (KeyError, ValueError):
+            continue  # linha estranha não derruba a série inteira
+        yield {"competencia": f"{ano}-{mes}", "variacao": variacao}
+
+
 def ipca(inicio: str | None = None, *, config: Config = Config(),
          user_agent: str = USER_AGENT_PADRAO) -> Iterator[dict]:
     """Variação mensal do IPCA desde `inicio` (dd/mm/aaaa) — gera dicts
@@ -28,16 +45,30 @@ def ipca(inicio: str | None = None, *, config: Config = Config(),
     Passe `inicio` incremental (60 dias antes da última sincronização —
     o BCB revisa o mês corrente por semanas); `None` só na primeira vez.
     """
-    inicio = inicio or f"01/01/{DATA_INICIO_PNCP.year}"
-    cliente = Cliente(Adaptativo(config), config=config, user_agent=user_agent)
-    dados = cliente.get(URL_BCB, "/dados/serie/bcdata.sgs.433/dados",
-                        {"formato": "json", "dataInicial": inicio})
-    if dados is None:
-        return
-    for linha in dados:
-        try:
-            dia, mes, ano = linha["data"].split("/")
-            variacao = float(linha["valor"])
-        except (KeyError, ValueError):
-            continue  # linha estranha não derruba a série inteira
-        yield {"competencia": f"{ano}-{mes}", "variacao": variacao}
+    return _serie_mensal(433, inicio, config, user_agent)
+
+
+def igpm(inicio: str | None = None, *, config: Config = Config(),
+         user_agent: str = USER_AGENT_PADRAO) -> Iterator[dict]:
+    """Variação mensal do IGP-M (FGV) desde `inicio` (dd/mm/aaaa), no mesmo
+    formato e com a mesma regra de `inicio` incremental do `ipca`.
+
+    Fonte: Banco Central (série SGS 189), que publica o índice calculado
+    pela FGV. Conferido em 21/12/2026: o acumulado de 2020 (23,14%) e o de
+    2021 (17,79%) calculados sobre a série batem, a menos de arredondamento,
+    com o que a FGV divulgou.
+    """
+    return _serie_mensal(189, inicio, config, user_agent)
+
+
+def incc_m(inicio: str | None = None, *, config: Config = Config(),
+           user_agent: str = USER_AGENT_PADRAO) -> Iterator[dict]:
+    """Variação mensal do INCC-M (FGV) desde `inicio` (dd/mm/aaaa), no mesmo
+    formato e com a mesma regra de `inicio` incremental do `ipca`.
+
+    Fonte: Banco Central (série SGS 7456), que publica o índice calculado
+    pela FGV. A correspondência número ↔ INCC-M vem de portal de terceiros;
+    o nome oficial da série no SGS não foi lido na página do Banco Central.
+    O INCC-DI é outra série (SGS 192), que este módulo não expõe.
+    """
+    return _serie_mensal(7456, inicio, config, user_agent)
