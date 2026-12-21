@@ -1,4 +1,4 @@
-# Motor de Coleta
+# Motor PNCP Python
 
 ![Versão](https://img.shields.io/github/v/release/devtulio/motor-pncp?label=vers%C3%A3o&color=blue) [![CI](https://github.com/devtulio/motor-pncp/actions/workflows/ci.yml/badge.svg)](https://github.com/devtulio/motor-pncp/actions/workflows/ci.yml) ![Licença](https://img.shields.io/badge/licença-MIT-green) ![Tecnologia](https://img.shields.io/badge/tecnologia-Python%20stdlib-orange) ![Fonte](https://img.shields.io/badge/fonte-PNCP-informational)
 
