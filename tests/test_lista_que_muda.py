@@ -193,13 +193,6 @@ def test_pca_conta_itens_e_o_plano_pode_vir_em_pedacos(monkeypatch):
     assert lidos == paginas[0] + paginas[1] and pedidas == [1, 2]
 
 
-def test_pca_com_numero_de_item_repetido_ou_ausente_nao_trava(monkeypatch):
-    plano = {"idPcaPncp": "A", "itens": [{"numeroItem": 1}, {"numeroItem": 1}, {}]}
-    monkeypatch.setattr(Cliente, "get", lambda self, *a, **k: {
-        "data": [plano], "totalRegistros": 3, "paginasRestantes": 0})
-    assert ler_uma(monkeypatch) == [plano]
-
-
 def ler_uma(monkeypatch, caminho="/v1/pca/atualizacao"):
     return list(Cliente(Adaptativo()).paginar("https://x", caminho, {}, 2))
 

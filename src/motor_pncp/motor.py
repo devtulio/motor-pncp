@@ -96,7 +96,8 @@ class Motor:
         self._adaptativo = Adaptativo(config)
         self._cliente = Cliente(self._adaptativo, config=config,
                                 user_agent=user_agent, progresso=progresso,
-                                cancelado=cancelado, evento=evento)
+                                cancelado=cancelado, evento=evento,
+                                base_pncp=base_pncp)
         self._base = base
         self._base_pncp = base_pncp
 
@@ -504,6 +505,10 @@ class Motor:
         04–07/11/2026 devolveu 0 planos com itens alterados em 04–06/11
         (medido em 17/11/2026). Pegar item alterado exige janela larga ou leitura
         do plano inteiro — decisão do consumidor.
+
+        Plano grande vem do portal em vários registros. Quando a rota repete
+        itens entre as páginas e omite outros, o plano sai num registro só,
+        com os itens completos, buscados na API de Integração.
 
         Este endpoint usa `dataInicio`/`dataFim` — os demais usam
         `dataInicial`/`dataFinal` (verificado contra a API real,

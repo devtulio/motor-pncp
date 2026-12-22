@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- `pca`: em plano com mais de uma página, o portal repete itens entre as
+  páginas e omite outros, sempre do mesmo jeito (num município, 3.057 de 11.861
+  fora). Até a 1.17.1 o plano saía incompleto sem aviso; na 1.17.2 a consulta
+  falhava. Agora o plano com repetidos é buscado inteiro na API de Integração e
+  sai num registro só, com os mesmos nomes de campo; se não der para completar,
+  `PncpErro`. **Quem guardou PCA grande com versão anterior deve reler a janela
+  desses órgãos uma vez.**
+
 ## [1.17.2] — 2026-12-22
 
 ### Fixed

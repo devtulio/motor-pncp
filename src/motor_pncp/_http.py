@@ -218,8 +218,9 @@ class Cliente:
 
     def __init__(self, adaptativo, *, config: Config = Config(),
                  user_agent=USER_AGENT_PADRAO, progresso=None, cancelado=None,
-                 evento=None):
+                 evento=None, base_pncp="https://pncp.gov.br/api/pncp"):
         self._adaptativo = adaptativo
+        self._base_pncp = base_pncp  # só para completar planos do PCA
         self._evento = evento
         # consulta em andamento NESTA thread (rótulo, tentativas, páginas):
         # é o que deixa `get` dizer a que consulta pertence uma tentativa
@@ -580,7 +581,8 @@ class Cliente:
             self.avisar_progresso("a lista mudou durante a leitura; lendo de novo…")
 
         try:
-            acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler)
+            acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler,
+                                          self._itens_do_plano)
         except (TypeError, AttributeError) as e:
             raise PncpErro(f"registro em formato inesperado em {caminho}: {e}") from e
         if not completa:
@@ -589,6 +591,32 @@ class Cliente:
                 "— mudou durante a leitura ou o portal não entregou tudo; não "
                 "gravar a janela como completa")
         return acervo.registros
+
+    def _itens_do_plano(self, plano, quantos):
+        """Os `quantos` itens de um plano do PCA, pela API de Integração.
+        Página curta não é fim se ainda falta item."""
+        partes = re.fullmatch(r"(\d+)-\d+-(\d+)/(\d{4})", plano)
+        if not partes:
+            raise PncpErro(f"número de plano do PCA em formato inesperado: {plano}")
+        cnpj, sequencial, ano = partes.groups()
+        _log.info("PCA %s com itens repetidos entre as páginas; buscando os %d itens",
+                  plano, quantos)
+        self.avisar_progresso(f"o PNCP embaralhou as páginas do plano {plano}; "
+                              f"buscando os {quantos} itens em outra rota…")
+        itens = []
+        for pagina in range(1, quantos + 2):
+            lote = self.get(self._base_pncp,
+                            f"/v1/orgaos/{cnpj}/pca/{ano}/{int(sequencial)}/itens",
+                            {"pagina": pagina, "tamanhoPagina": 5000}, modo_404="retry")
+            itens += lote or []
+            if not lote or (len(itens) >= quantos and len(lote) < 5000):
+                break
+        distintos = len({json.dumps(i, sort_keys=True) for i in itens})
+        if not len(itens) == distintos == quantos:
+            raise PncpErro(
+                f"plano {plano} incompleto na rota de itens: "
+                f"{min(len(itens), distintos)} de {quantos} — não gravar como completo")
+        return itens
 
     def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
         """Uma consulta paginada inteira, medida: (registros, erro|None,

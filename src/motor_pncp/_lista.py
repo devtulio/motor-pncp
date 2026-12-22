@@ -9,11 +9,17 @@ Releitura da ÚLTIMA página para a primeira: vai ao encontro de quem sobe,
 não perde ninguém e termina mesmo numa lista grande que não para de mudar.
 Só é segura em ordem crescente do campo que muda na atualização; fora dela
 perderia calada, por isso a ordem é conferida e as rotas sem essa ordem
-(atas seguem a inclusão; a do PCA não foi medida) releem na ordem normal.
+(atas seguem a inclusão) releem na ordem normal.
+
+O PCA tem outro defeito, no portal: as páginas vêm embaralhadas, sempre do
+mesmo jeito, com itens repetidos no lugar de outros. O número de linhas de
+cada plano está certo; o plano com repetidos é buscado inteiro em outra rota.
 """
 import collections
 import json
 import typing
+
+from .excecoes import PncpErro
 
 # o que as rotas ordenam, medido no portal em 22/12/2026
 ORDEM = {
@@ -37,6 +43,8 @@ class Acervo:
 
     def __init__(self):
         self._por_chave, self._unidades, self.total = {}, set(), None
+        self.linhas = collections.Counter()  # plano do PCA -> itens, com repetidos
+        self.parada = False  # lida até o fim sem o total cair
 
     @property
     def registros(self):
@@ -49,6 +57,33 @@ class Acervo:
             chave, unidades = _identificar(r)
             self._unidades.update(unidades)
             self._por_chave[chave] = r
+            if unidades and isinstance(unidades[0], tuple):
+                self.linhas[unidades[0][0]] += len(unidades)
+
+    def embaralhado(self):
+        """PCA em que veio o número de linhas anunciado, mas há repetidos."""
+        return (self.parada and not self.completo()
+                and sum(self.linhas.values()) == self.total)
+
+    def completar_planos(self, buscar_plano):
+        """Troca cada plano com repetidos por um registro só, com todos os
+        itens. `buscar_plano(plano, quantos)` lê a outra rota."""
+        distintos = collections.Counter(plano for plano, _ in self._unidades)
+        saida = {}
+        for chave, r in self._por_chave.items():
+            plano = r.get("idPcaPncp")
+            if distintos[plano] == self.linhas[plano]:
+                saida[chave] = r
+            elif plano not in saida:
+                pedacos = [o for o in self._por_chave.values()
+                           if o.get("idPcaPncp") == plano]
+                if any({**o, "itens": 0} != {**r, "itens": 0} for o in pedacos):
+                    raise PncpErro(f"plano {plano} em pedaços com cabeçalhos diferentes")
+                modelo = next(o["itens"][0] for o in pedacos if o["itens"])
+                saida[plano] = {**r, "itens": [
+                    _com_os_nomes_da_lista(i, modelo)
+                    for i in buscar_plano(plano, self.linhas[plano])]}
+        self._por_chave = saida
 
     def tem(self, registro):
         """Já lido, nesta mesma versão."""
@@ -66,23 +101,33 @@ def _identificar(r):
     conta ITENS e um plano grande vem repartido em vários registros."""
     r = r if isinstance(r, dict) else {"": r}
     if r.get("idPcaPncp") and isinstance(r.get("itens"), list):
-        # número repetido ou ausente no mesmo pedaço: cada item vale um
-        vezes = collections.Counter()
-        unidades = []
-        for item in r["itens"]:
-            n = item.get("numeroItem")
-            vezes[n] += 1
-            unidades.append((r["idPcaPncp"], n, vezes[n]))
-        return json.dumps(r, sort_keys=True), unidades
+        return (json.dumps(r, sort_keys=True),
+                [(r["idPcaPncp"], i.get("numeroItem")) for i in r["itens"]])
     chave = (r.get("numeroControlePNCPAta") or r.get("numeroControlePNCP")
              or json.dumps(r, sort_keys=True))
     return chave, [chave]
 
 
-def ler(buscar, campo_da_ordem, ao_reler):
+# nome na lista -> nome na rota de itens do plano; os demais são iguais
+_NOMES = {"descricaoItem": "descricao", "quantidadeEstimada": "quantidade",
+          "nomeClassificacaoCatalogo": "nomeClassificacao"}
+
+
+def _com_os_nomes_da_lista(item, modelo):
+    """Os campos de `modelo`, e só eles: quem consome não vê a troca de rota."""
+    faltam = [c for c in modelo if _NOMES.get(c, c) not in item]
+    if faltam:
+        raise PncpErro(f"item de PCA sem os campos {faltam} na rota de itens")
+    return {c: item[_NOMES.get(c, c)] for c in modelo}
+
+
+def ler(buscar, campo_da_ordem, ao_reler, buscar_plano):
     """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?).
     Releitura vazia de uma lista que tinha registros não é completa."""
     acervo, completa, ultima = _em_ordem(buscar)
+    if acervo.embaralhado():
+        acervo.completar_planos(buscar_plano)
+        return acervo, True
     if completa or ultima == 1:
         return acervo, completa
     ao_reler()
@@ -93,6 +138,9 @@ def ler(buscar, campo_da_ordem, ao_reler):
             return acervo, completa and bool(acervo.registros)
     for _ in range(RELEITURAS):
         acervo, completa, _ = _em_ordem(buscar)
+        if acervo.embaralhado():
+            acervo.completar_planos(buscar_plano)
+            return acervo, True
         completa = completa and bool(acervo.registros)
         if completa:
             break
@@ -109,8 +157,8 @@ def _em_ordem(buscar):
             None not in (pagina.total, acervo.total) and pagina.total < acervo.total)
         acervo.guardar(pagina)
         if not pagina.restantes or numero == limite:
-            return (acervo, not (encolheu or pagina.restantes) and acervo.completo(),
-                    numero)
+            acervo.parada = not (encolheu or pagina.restantes)
+            return acervo, acervo.parada and acervo.completo(), numero
         numero += 1
         pagina = buscar(numero)
 

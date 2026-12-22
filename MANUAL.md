@@ -160,6 +160,28 @@ alterado sem mover a data do plano não aparece no incremental (medido em
 04–06/11). Para pegar essas alterações, use janela larga ou releia o plano
 inteiro de vez em quando — a cadência é decisão sua.
 
+**Um plano pode vir em vários registros** com o mesmo `id_pca`, cada um com
+parte dos `itens`: some, não substitua.
+
+#### O portal embaralha os PCAs grandes
+
+Em plano com mais de 500 itens (mais de uma página), a rota de atualização
+pode repetir itens entre as páginas e **omitir outros**, sempre do mesmo jeito:
+reler não resolve. Medido em 22/12/2026 num município: 11.861 linhas
+anunciadas e recebidas, 8.804 itens distintos, 3.057 fora. Até a 1.17.1 o plano
+saía incompleto sem aviso; na 1.17.2 a consulta falhava.
+
+O número de linhas de cada plano, contando as repetidas, é confiável (igual ao
+de `/pca/{ano}/{sequencial}/itens/quantidade` em todos os planos medidos, de
+quatro órgãos). Quando há repetidos, o motor busca só os planos afetados em
+`/v1/orgaos/{cnpj}/pca/{ano}/{sequencial}/itens` (`api/pncp`) e entrega cada um
+num registro só, com o cabeçalho e os nomes de campo de sempre. Se a quantidade
+não bater, houver repetidos também ali, faltar campo ou a rota não responder, é
+`PncpErro`: nunca plano parcial.
+
+Quem guardou PCA grande com versão anterior pode ter itens faltando: releia a
+janela inteira desses órgãos uma vez.
+
 ### `consultar_orgao(cnpj) -> Orgao | None`
 
 Registro do CNPJ no PNCP — `None` se o CNPJ não existe no portal.
@@ -717,7 +739,7 @@ portal conta). Lista parada não custa requisição a mais. Se não conferir:
 |---|---|---|
 | contratações (atualização e publicação), contratos | da última página para a primeira, e o fim de novo | ordem crescente medida; quem sobe vem ao encontro da leitura. Fora de ordem, cai na releitura normal |
 | atas | na ordem normal, até 2 vezes | seguem a ordem de inclusão: uma ata atualizada pode entrar no meio |
-| PCA | na ordem normal, até 2 vezes | ordem não medida |
+| PCA | na ordem normal, até 2 vezes | ordem não estável; com itens repetidos, ver [PCAs grandes](#o-portal-embaralha-os-pcas-grandes) |
 
 Se ainda faltar registro, a consulta falha com `PncpErro` («lista incompleta em
 …: 6 de 7 registros anunciados»), entra na repescagem e, persistindo, em
@@ -727,9 +749,9 @@ registro sai uma vez, na versão mais nova que foi lida (no PCA um plano vem
 repartido, e um pedaço que mudou no meio pode sair nas duas versões). A ordem
 dos registros não é garantida.
 
-Medido em 22/12/2026: com a lista parada, total = distintos nas quatro rotas;
-nenhuma perda real foi observada, o defeito e a correção foram provados em
-simulação. No portal real, a leitura ao contrário forçada trouxe os mesmos
+Medido em 22/12/2026: com a lista parada, total = distintos em contratações,
+contratos e atas; perda por lista que muda não foi observada no portal, o
+defeito e a correção foram provados em simulação. No portal real, a leitura ao contrário forçada trouxe os mesmos
 registros da normal (863 e 453 contratações de uma UF, 116 de um órgão, 362
 contratos).
 
