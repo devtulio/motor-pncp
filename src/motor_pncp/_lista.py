@@ -1,0 +1,143 @@
+"""Uma lista paginada inteira, mesmo que o portal a mude durante a leitura.
+
+Registro que sai da lista, ou que é atualizado e vai para o fim, faz os
+seguintes subirem uma posição: um deles cai numa página já lida e se
+perderia sem aviso. A leitura normal confere (o total não pode cair, e os
+registros distintos têm de alcançá-lo) e, se não conferir, a lista é relida.
+
+Releitura da ÚLTIMA página para a primeira: vai ao encontro de quem sobe,
+não perde ninguém e termina mesmo numa lista grande que não para de mudar.
+Só é segura em ordem crescente do campo que muda na atualização; fora dela
+perderia calada, por isso a ordem é conferida e as rotas sem essa ordem
+(atas seguem a inclusão; a do PCA não foi medida) releem na ordem normal.
+"""
+import json
+import typing
+
+# o que as rotas ordenam, medido no portal em 22/12/2026
+ORDEM = {
+    "/v1/contratacoes/atualizacao": "dataAtualizacaoGlobal",
+    "/v1/contratacoes/publicacao": "dataPublicacaoPncp",
+    "/v1/contratos/atualizacao": "dataAtualizacaoGlobal",
+}
+RELEITURAS = 2  # na ordem normal
+FOLGA = 20      # consultas além de uma leitura inteira: sem teto, um portal
+                # que prometesse sempre mais uma página não teria fim
+
+
+class Pagina(typing.NamedTuple):
+    registros: list
+    restantes: int
+    total: "int | None"
+
+
+class Acervo:
+    """O que já foi lido: cada registro uma vez, na versão mais nova."""
+
+    def __init__(self):
+        self._por_chave, self._unidades, self.total = {}, set(), None
+
+    @property
+    def registros(self):
+        return list(self._por_chave.values())
+
+    def guardar(self, pagina):
+        if pagina.total is not None:
+            self.total = pagina.total
+        for r in pagina.registros:
+            chave, unidades = _identificar(r)
+            self._unidades.update(unidades)
+            self._por_chave[chave] = r
+
+    def completo(self):
+        return self.total is None or len(self._unidades) >= self.total
+
+    def __str__(self):
+        return f"{len(self._unidades)} de {self.total}"
+
+
+def _identificar(r):
+    """(chave, unidades que ele vale em `totalRegistros`). No PCA o total
+    conta ITENS e um plano grande vem repartido em vários registros."""
+    r = r if isinstance(r, dict) else {"": r}
+    if r.get("idPcaPncp") and isinstance(r.get("itens"), list):
+        return (json.dumps(r, sort_keys=True),
+                [(r["idPcaPncp"], i.get("numeroItem")) for i in r["itens"]])
+    chave = (r.get("numeroControlePNCPAta") or r.get("numeroControlePNCP")
+             or json.dumps(r, sort_keys=True))
+    return chave, [chave]
+
+
+def ler(buscar, campo_da_ordem, ao_reler):
+    """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?)."""
+    acervo, completa, ultima = _em_ordem(buscar)
+    if completa or ultima == 1:
+        return acervo, completa
+    ao_reler()
+    if campo_da_ordem:
+        invertida = _ao_contrario(buscar, campo_da_ordem, ultima)
+        if invertida:
+            return invertida
+    for _ in range(RELEITURAS):
+        acervo, completa, _ = _em_ordem(buscar)
+        if completa:
+            break
+    return acervo, completa
+
+
+def _em_ordem(buscar):
+    acervo, encolheu, numero = Acervo(), False, 1
+    pagina = buscar(1)
+    limite = 1 + pagina.restantes + FOLGA
+    while True:
+        # vazia além da primeira: a lista encolheu
+        encolheu = encolheu or (numero > 1 and not pagina.registros) or (
+            None not in (pagina.total, acervo.total) and pagina.total < acervo.total)
+        acervo.guardar(pagina)
+        if not pagina.restantes or numero == limite:
+            return (acervo, not (encolheu or pagina.restantes) and acervo.completo(),
+                    numero)
+        numero += 1
+        pagina = buscar(numero)
+
+
+def _ao_contrario(buscar, campo, ultima):
+    """(acervo, completa?), ou `None` se a lista não estava em ordem."""
+    acervo, inicio_da_seguinte, corte = Acervo(), None, None
+    for numero in range(ultima, 0, -1):
+        pagina = buscar(numero)
+        acervo.guardar(pagina)
+        datas = [r.get(campo) or "" for r in pagina.registros]
+        if datas:
+            emenda = datas if inicio_da_seguinte is None else [*datas, inicio_da_seguinte]
+            if not datas[0] or emenda != sorted(emenda):
+                return None
+            inicio_da_seguinte = datas[0]
+            corte = corte or datas[-1]
+    # Quem mudou no caminho foi para o fim, com data >= `corte` (a mais nova
+    # quando a volta começou): basta descer do fim até passar dela. Quem muda
+    # de novo durante uma volta de várias páginas fica para a volta seguinte;
+    # a que cabe em UMA página, ou não acha nada mais novo que a volta
+    # anterior, é um retrato do fim, e encerra.
+    numero, topo, repetida = ultima, None, False
+    for _ in range(ultima + FOLGA):
+        pagina = buscar(numero)
+        acervo.guardar(pagina)
+        datas = [r.get(campo) or "" for r in pagina.registros]
+        if datas != sorted(datas):
+            return None
+        if topo is None and pagina.restantes:
+            numero += pagina.restantes  # a lista cresceu: o fim é mais adiante
+            continue
+        comeco = topo is None
+        if comeco and datas:
+            topo, ultima = datas[-1], numero
+            if repetida and topo <= corte:
+                return acervo, acervo.completo()
+        if numero == 1 or (datas and corte and datas[0] < corte):
+            if comeco:
+                return acervo, acervo.completo()
+            numero, corte, topo, repetida = ultima, topo or corte, None, True
+        else:
+            numero -= 1
+    return acervo, False

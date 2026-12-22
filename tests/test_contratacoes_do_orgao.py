@@ -35,7 +35,8 @@ def portal(monkeypatch, *, so_pregao=True, falha_modalidade=None):
         if mod == falha_modalidade:
             raise urllib.error.HTTPError(url, 500, "erro", {}, None)
         if mod == 6 or not so_pregao:
-            env = {**FIXTURE, "paginasRestantes": 0, "totalPaginas": 1}
+            env = {**FIXTURE, "paginasRestantes": 0, "totalPaginas": 1,
+                   "totalRegistros": len(FIXTURE["data"])}
             return RespostaFalsa(200, json.dumps(env).encode("utf-8"))
         return RespostaFalsa(204, b"")
 
@@ -74,7 +75,7 @@ def test_falha_numa_modalidade_vira_pncperro_com_consultas_falhas(monkeypatch):
 def test_contar_do_orgao_soma_o_envelope_pela_rota_de_publicacao(monkeypatch):
     pedidas = portal(monkeypatch)
     contagem = Motor().contar_contratacoes_do_orgao(CNPJ, *UM_DIA)
-    assert contagem == {"total": FIXTURE["totalRegistros"], "parcial": False}
+    assert contagem == {"total": len(FIXTURE["data"]), "parcial": False}
     assert all("/v1/contratacoes/publicacao" in u and f"cnpj={CNPJ}" in u for u in pedidas)
 
 

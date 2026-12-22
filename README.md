@@ -133,6 +133,10 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
   500 de ~51 s é o corte do servidor e repetir a mesma janela não
   adianta — o motor a divide ao meio, até 1 dia (`EstouroDeTempo`,
   `Config.dividir_janelas`).
+- **Lista conferida.** O que chegou é comparado com o total que o portal
+  anuncia. Se a lista mudou durante a leitura (um registro atualizado
+  desloca os outros e esconderia um deles), o motor a relê; se ainda
+  faltar, é falha, nunca lista completa.
 - **Contar sem paginar.** Volume de uma consulta se lê no envelope
   (`totalRegistros`), nunca baixando tudo (`contar_contratacoes`).
 - **Desistir por tempo, não por contagem.** Numa fila de milhares, falhas

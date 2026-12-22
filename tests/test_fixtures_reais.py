@@ -55,7 +55,8 @@ def test_envelope_de_listagem_tem_os_campos_que_o_paginador_usa():
 
 def test_paginar_termina_com_o_envelope_real(urlopen_fake):
     env = carregar("contratacoes")
-    urlopen_fake.append(resposta_json({**env, "paginasRestantes": 0, "totalPaginas": 1}))
+    urlopen_fake.append(resposta_json({**env, "paginasRestantes": 0, "totalPaginas": 1,
+                                       "totalRegistros": len(env["data"])}))
     registros = list(Cliente(Adaptativo()).paginar("https://x", "/y", {}, 3))
     assert registros == env["data"]
 

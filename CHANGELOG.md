@@ -2,6 +2,21 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- Listas em lote (contratações, contratos, atas, PCA): se o portal mudava a
+  lista entre uma página e outra, um registro podia ser pulado e a consulta
+  era dada como completa. Agora a lista é conferida contra o `totalRegistros`
+  e, se não conferir, relida (da última página para a primeira onde a ordem é
+  crescente; na ordem normal em atas e PCA). Se ainda faltar, `PncpErro`, com
+  a consulta em `consultas_falhas`. Lista parada não custa requisição a mais.
+  Provado em simulação; nenhuma perda real foi observada.
+- Um portal que prometesse sempre mais uma página prendia a leitura para
+  sempre; agora há um teto de consultas por lista.
+- `termos_aditivos`: 404 ao buscar uma página complementar não descarta mais a
+  lista que já tinha vindo; entrega-a com o `WARNING` de lista incompleta.
+
 ## [1.17.1] — 2026-12-22
 
 ### Fixed

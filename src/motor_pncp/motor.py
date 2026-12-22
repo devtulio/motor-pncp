@@ -748,9 +748,12 @@ class Motor:
         for pagina in range(1, quantidade + 2):
             if len(termos) >= quantidade:
                 break
-            lote = self._cliente.get(
-                self._base_pncp, caminho,
-                {"pagina": pagina, "tamanhoPagina": 100}, modo_404="erro")
+            try:
+                lote = self._cliente.get(
+                    self._base_pncp, caminho,
+                    {"pagina": pagina, "tamanhoPagina": 100}, modo_404="erro")
+            except ItensIndisponiveis:
+                break  # 404 além do fim: não descarta a lista que já veio
             if not lote:
                 break
             # a página 1 costuma repetir o que a chamada sem parâmetros trouxe

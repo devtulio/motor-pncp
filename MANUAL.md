@@ -203,7 +203,7 @@ vazia quando não há aditivo (ainda assim gerado, pra você saber que já
 foi verificado).
 
 Se a lista vier com menos termos do que o portal anuncia em
-`termos/quantidade`, o motor busca as páginas até completar ou vir uma vazia.
+`termos/quantidade`, o motor busca as páginas até completar ou vir uma vazia (ou 404).
 Se ainda faltar, entrega o que veio e registra um `WARNING`
 (`termos do contrato CNPJ/ano/sequencial incompletos: 2 de 3`): a contagem
 do portal pode divergir da lista, e falhar prenderia o contrato para
@@ -701,6 +701,34 @@ isso, nessas três rotas o motor não repete esse caso:
 O 500 **rápido** (menos de `corte_lento_s`) e as demais rotas seguem como
 antes. Custo: cada estouro gasta uma tentativa de ~30–51 s antes de dividir;
 `dividir_janelas=False` desliga tudo isso.
+
+### Lista que muda durante a leitura
+
+As listas em lote (contratações, contratos, atas, PCA) vêm em páginas, e o
+portal pode mudá-las entre uma e outra. Um registro atualizado vai para o fim
+(ou sai da janela), os seguintes sobem uma posição, e um deles cai numa página
+já lida. Até a 1.17.1 ele se perdia sem aviso.
+
+O motor confere cada lista: o `totalRegistros` não pode cair entre as páginas,
+e os registros **distintos** têm de alcançá-lo (no PCA, os itens: é o que o
+portal conta). Lista parada não custa requisição a mais. Se não conferir:
+
+| Rota | Como relê | Por quê |
+|---|---|---|
+| contratações (atualização e publicação), contratos | da última página para a primeira, e o fim de novo | ordem crescente medida; quem sobe vem ao encontro da leitura. Fora de ordem, cai na releitura normal |
+| atas | na ordem normal, até 2 vezes | seguem a ordem de inclusão: uma ata atualizada pode entrar no meio |
+| PCA | na ordem normal, até 2 vezes | ordem não medida |
+
+Se ainda faltar registro, a consulta falha com `PncpErro` («lista incompleta em
+…: 6 de 7 registros anunciados»), entra na repescagem e, persistindo, em
+`consultas_falhas`, como qualquer outra. A releitura aparece no `progresso` («a
+lista mudou durante a leitura; lendo de novo…») e no log em `INFO`. Cada
+registro sai uma vez, na versão mais nova que foi lida.
+
+Medido em 22/12/2026: com a lista parada, total = distintos nas quatro rotas;
+nenhuma perda real foi observada, o defeito e a correção foram provados em
+simulação. Limite: a exclusão de um registro no mesmo instante em que outro
+entra não muda o total e pode passar na leitura normal.
 
 ### O "disjuntor" não é um circuit breaker
 

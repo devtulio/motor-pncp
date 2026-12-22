@@ -20,7 +20,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from . import _ritmo, _tls
+from . import _lista, _ritmo, _tls
 from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
 from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
@@ -532,31 +532,32 @@ class Cliente:
                 raise PncpErro(f"sem conexão com o PNCP ({e})") from e
 
     def paginar(self, url_base, caminho, params, tamanho_pagina, pacing=True):
-        """Itera todos os registros de todas as páginas de uma consulta.
+        """Todos os registros de uma consulta, cada um uma vez, conferidos
+        contra o `totalRegistros` do envelope; se a lista mudou durante a
+        leitura, é relida (ver `_lista`).
 
         Página 1 vazia é legítima (consulta sem nenhum registro). Página
-        2+ vazia depois de uma página anterior que anunciou mais
-        `totalPaginas` **não é** — é o portal engasgado no meio da
-        listagem. Devolver o que já veio até ali gravaria a janela como
-        completa e a marca d'água engoliria o resto pra sempre (incidente
-        real em produção); por isso levanta `PncpErro`
-        em vez de simplesmente parar.
+        2+ vazia num envelope que ainda anuncia registros **não é** — é o
+        portal engasgado no meio da listagem. Devolver o que já veio
+        gravaria a janela como completa e a marca d'água engoliria o resto
+        pra sempre (incidente real em produção); por isso levanta
+        `PncpErro`, e o mesmo vale se, relida, a lista seguir incompleta.
         """
-        pagina = 1
-        while True:
+        def buscar(pagina):
             dados = self.get(url_base, caminho,
                              {**params, "pagina": pagina,
                               "tamanhoPagina": tamanho_pagina},
                              pacing=pacing, modo_404="retry")
             if hasattr(self._ctx, "paginas"):
                 self._ctx.paginas += 1
-            if not dados or not dados.get("data"):
+            if not dados:
+                return _lista.Pagina([], 0, None)
+            if not dados.get("data"):
                 if pagina > 1:
                     raise PncpErro(
                         f"paginação interrompida em {caminho}: página "
                         f"{pagina} veio vazia mas havia mais anunciadas")
-                return
-            yield from dados["data"]
+                return _lista.Pagina([], 0, dados.get("totalRegistros"))
             # `paginasRestantes` é o campo que a spec indica pra decidir se
             # continua; `totalPaginas` é o reserva. Sem NENHUM dos dois num
             # envelope com dados, assumir "só esta página" seria truncar em
@@ -571,9 +572,20 @@ class Cliente:
                         f"{caminho} (página {pagina}) — não dá pra saber se "
                         "acabou; não gravar a janela como completa")
                 restantes = total - pagina
-            if restantes <= 0:
-                return
-            pagina += 1
+            return _lista.Pagina(dados["data"], max(restantes, 0),
+                                 dados.get("totalRegistros"))
+
+        def ao_reler():
+            _log.info("a lista de %s mudou durante a leitura; lendo de novo", caminho)
+            self.avisar_progresso("a lista mudou durante a leitura; lendo de novo…")
+
+        acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler)
+        if not completa:
+            raise PncpErro(
+                f"lista incompleta em {caminho}: {acervo} registros anunciados "
+                "— mudou durante a leitura ou o portal não entregou tudo; não "
+                "gravar a janela como completa")
+        return acervo.registros
 
     def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
         """Uma consulta paginada inteira, medida: (registros, erro|None,

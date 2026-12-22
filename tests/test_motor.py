@@ -389,6 +389,25 @@ def test_termos_aditivos_avisa_e_entrega_o_que_veio_se_ainda_faltar(
         ("WARNING", "termos do contrato 1/2024/7 incompletos: 2 de 3")]
 
 
+def test_termos_aditivos_404_numa_pagina_entrega_o_que_veio_com_aviso(monkeypatch, caplog):
+    def get_fake(self, base, caminho, params, **k):
+        if caminho.endswith("/quantidade"):
+            return 3
+        if params:
+            raise ItensIndisponiveis("404")
+        return [{"sequencialTermoContrato": n} for n in (1, 2)]
+
+    monkeypatch.setattr(Cliente, "get", get_fake)
+    erros = []
+    [(_, termos)] = list(Motor().termos_aditivos(
+        [{"orgao_cnpj": "1", "ano": 2024, "sequencial": 7}],
+        on_erro=lambda c, e: erros.append(e)))
+    assert len(termos) == 2 and not erros
+    [aviso] = caplog.records
+    assert aviso.getMessage() == "termos do contrato 1/2024/7 incompletos: 2 de 3"
+    assert aviso.args[:3] == ("1", 2024, 7)  # há quem leia estes argumentos
+
+
 def test_termos_aditivos_falha_na_pagina_nao_vira_lista_parcial(monkeypatch):
     """Falha ≠ ausência: o contrato vai para `on_erro` e o seguinte segue."""
     def get_fake(self, base, caminho, params, **k):
