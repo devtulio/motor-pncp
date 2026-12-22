@@ -723,12 +723,20 @@ Se ainda faltar registro, a consulta falha com `PncpErro` («lista incompleta em
 …: 6 de 7 registros anunciados»), entra na repescagem e, persistindo, em
 `consultas_falhas`, como qualquer outra. A releitura aparece no `progresso` («a
 lista mudou durante a leitura; lendo de novo…») e no log em `INFO`. Cada
-registro sai uma vez, na versão mais nova que foi lida.
+registro sai uma vez, na versão mais nova que foi lida (no PCA um plano vem
+repartido, e um pedaço que mudou no meio pode sair nas duas versões). A ordem
+dos registros não é garantida.
 
 Medido em 22/12/2026: com a lista parada, total = distintos nas quatro rotas;
 nenhuma perda real foi observada, o defeito e a correção foram provados em
-simulação. Limite: a exclusão de um registro no mesmo instante em que outro
-entra não muda o total e pode passar na leitura normal.
+simulação.
+
+Dois limites. A exclusão de um registro e a entrada de outro **entre dois
+pedidos seguidos** (o intervalo inclui esperas de 429 e novas tentativas) não
+mudam o total e podem passar na leitura na ordem normal. E, se o portal
+anunciar para sempre um total maior do que entrega numa lista parada, a
+consulta falha sempre: é de propósito, porque não dá para distinguir isso de
+registro perdido.
 
 ### O "disjuntor" não é um circuit breaker
 

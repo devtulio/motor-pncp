@@ -11,6 +11,7 @@ Só é segura em ordem crescente do campo que muda na atualização; fora dela
 perderia calada, por isso a ordem é conferida e as rotas sem essa ordem
 (atas seguem a inclusão; a do PCA não foi medida) releem na ordem normal.
 """
+import collections
 import json
 import typing
 
@@ -49,6 +50,10 @@ class Acervo:
             self._unidades.update(unidades)
             self._por_chave[chave] = r
 
+    def tem(self, registro):
+        """Já lido, nesta mesma versão."""
+        return self._por_chave.get(_identificar(registro)[0]) == registro
+
     def completo(self):
         return self.total is None or len(self._unidades) >= self.total
 
@@ -61,15 +66,22 @@ def _identificar(r):
     conta ITENS e um plano grande vem repartido em vários registros."""
     r = r if isinstance(r, dict) else {"": r}
     if r.get("idPcaPncp") and isinstance(r.get("itens"), list):
-        return (json.dumps(r, sort_keys=True),
-                [(r["idPcaPncp"], i.get("numeroItem")) for i in r["itens"]])
+        # número repetido ou ausente no mesmo pedaço: cada item vale um
+        vezes = collections.Counter()
+        unidades = []
+        for item in r["itens"]:
+            n = item.get("numeroItem")
+            vezes[n] += 1
+            unidades.append((r["idPcaPncp"], n, vezes[n]))
+        return json.dumps(r, sort_keys=True), unidades
     chave = (r.get("numeroControlePNCPAta") or r.get("numeroControlePNCP")
              or json.dumps(r, sort_keys=True))
     return chave, [chave]
 
 
 def ler(buscar, campo_da_ordem, ao_reler):
-    """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?)."""
+    """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?).
+    Releitura vazia de uma lista que tinha registros não é completa."""
     acervo, completa, ultima = _em_ordem(buscar)
     if completa or ultima == 1:
         return acervo, completa
@@ -77,9 +89,11 @@ def ler(buscar, campo_da_ordem, ao_reler):
     if campo_da_ordem:
         invertida = _ao_contrario(buscar, campo_da_ordem, ultima)
         if invertida:
-            return invertida
+            acervo, completa = invertida
+            return acervo, completa and bool(acervo.registros)
     for _ in range(RELEITURAS):
         acervo, completa, _ = _em_ordem(buscar)
+        completa = completa and bool(acervo.registros)
         if completa:
             break
     return acervo, completa
@@ -106,14 +120,20 @@ def _ao_contrario(buscar, campo, ultima):
     acervo, inicio_da_seguinte, corte = Acervo(), None, None
     for numero in range(ultima, 0, -1):
         pagina = buscar(numero)
-        acervo.guardar(pagina)
         datas = [r.get(campo) or "" for r in pagina.registros]
+        if datas and (not datas[0] or datas != sorted(datas)):
+            return None
         if datas:
-            emenda = datas if inicio_da_seguinte is None else [*datas, inicio_da_seguinte]
-            if not datas[0] or emenda != sorted(emenda):
-                return None
-            inicio_da_seguinte = datas[0]
             corte = corte or datas[-1]
+        # a emenda não se confere com quem subiu da página seguinte entre os dois
+        # pedidos: já foi lido, ou é mais novo que o começo desta leitura
+        novas = [r[campo] for r in pagina.registros
+                 if not acervo.tem(r) and r[campo] <= corte]
+        if novas:
+            if inicio_da_seguinte and novas[-1] > inicio_da_seguinte:
+                return None
+            inicio_da_seguinte = novas[0]
+        acervo.guardar(pagina)
     # Quem mudou no caminho foi para o fim, com data >= `corte` (a mais nova
     # quando a volta começou): basta descer do fim até passar dela. Quem muda
     # de novo durante uma volta de várias páginas fica para a volta seguinte;

@@ -136,7 +136,8 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
 - **Lista conferida.** O que chegou é comparado com o total que o portal
   anuncia. Se a lista mudou durante a leitura (um registro atualizado
   desloca os outros e esconderia um deles), o motor a relê; se ainda
-  faltar, é falha, nunca lista completa.
+  faltar, é falha, não lista completa (o limite conhecido está no
+  [MANUAL.md](MANUAL.md#lista-que-muda-durante-a-leitura)).
 - **Contar sem paginar.** Volume de uma consulta se lê no envelope
   (`totalRegistros`), nunca baixando tudo (`contar_contratacoes`).
 - **Desistir por tempo, não por contagem.** Numa fila de milhares, falhas

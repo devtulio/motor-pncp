@@ -579,7 +579,10 @@ class Cliente:
             _log.info("a lista de %s mudou durante a leitura; lendo de novo", caminho)
             self.avisar_progresso("a lista mudou durante a leitura; lendo de novo…")
 
-        acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler)
+        try:
+            acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler)
+        except (TypeError, AttributeError) as e:
+            raise PncpErro(f"registro em formato inesperado em {caminho}: {e}") from e
         if not completa:
             raise PncpErro(
                 f"lista incompleta em {caminho}: {acervo} registros anunciados "

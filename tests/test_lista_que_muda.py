@@ -87,31 +87,33 @@ def test_registro_lido_duas_vezes_fica_na_versao_mais_nova(monkeypatch):
     assert zero["dataAtualizacaoGlobal"] == "000007"
 
 
-@pytest.mark.parametrize("chance, completas", [(0.3, 100), (1, 100)])
-def test_lista_grande_que_nao_para_de_mudar(monkeypatch, chance, completas):
+HOJE, FECHADA = ["fim", "entra"], ["sai"]  # numa janela que inclui hoje, ou já passada
+
+
+@pytest.mark.parametrize("acoes, chance, rajada", [
+    (HOJE + FECHADA, 0.3, 1), (HOJE + FECHADA, 1, 1),
+    # rajada: sair e entrar no MESMO intervalo não muda o total (limite do MANUAL)
+    (HOJE, 0.3, 3), (HOJE, 0.1, 8), (FECHADA, 0.3, 3), (FECHADA, 0.1, 8)])
+def test_lista_grande_que_nao_para_de_mudar(monkeypatch, acoes, chance, rajada):
     """Nunca perde calada, e termina até mudando a cada pedido. Inclui
-    quem muda duas vezes na mesma leitura."""
-    prontas = 0
+    quem muda duas vezes na mesma leitura e várias mudanças entre dois
+    pedidos (uma espera de 429 no meio basta)."""
     for semente in range(100):
         rng = random.Random(semente)
 
         def mudar(p, i, rng=rng):
             if rng.random() >= chance:
                 return
-            acao = rng.choice(["fim", "sai", "entra"])
-            if acao == "entra":
-                p.entrar()
-            else:
-                (p.atualizar if acao == "fim" else p.sair)(rng.randrange(len(p.lista)))
+            for _ in range(rajada):
+                acao = rng.choice(acoes)
+                if acao == "entra":
+                    p.entrar()
+                else:
+                    (p.atualizar if acao == "fim" else p.sair)(rng.randrange(len(p.lista)))
 
         portal = Portal(400, 10, mudar)
-        try:
-            lidos = set(controles(ler(monkeypatch, portal)))
-        except PncpErro:
-            continue
-        prontas += 1
+        lidos = set(controles(ler(monkeypatch, portal)))
         assert not {str(i) for i in range(400)} - portal.sairam - lidos, semente
-    assert prontas >= completas
 
 
 def test_fora_da_ordem_esperada_nunca_perde_em_silencio(monkeypatch):
@@ -170,6 +172,39 @@ def test_pca_conta_itens_e_o_plano_pode_vir_em_pedacos(monkeypatch):
     monkeypatch.setattr(Cliente, "get", get)
     lidos = list(Cliente(Adaptativo()).paginar("https://x", "/v1/pca/atualizacao", {}, 2))
     assert lidos == paginas[0] + paginas[1] and pedidas == [1, 2]
+
+
+def test_pca_com_numero_de_item_repetido_ou_ausente_nao_trava(monkeypatch):
+    plano = {"idPcaPncp": "A", "itens": [{"numeroItem": 1}, {"numeroItem": 1}, {}]}
+    monkeypatch.setattr(Cliente, "get", lambda self, *a, **k: {
+        "data": [plano], "totalRegistros": 3, "paginasRestantes": 0})
+    assert ler_uma(monkeypatch) == [plano]
+
+
+def ler_uma(monkeypatch, caminho="/v1/pca/atualizacao"):
+    return list(Cliente(Adaptativo()).paginar("https://x", caminho, {}, 2))
+
+
+@pytest.mark.parametrize("dados", [
+    {"data": [{"idPcaPncp": "A", "itens": [None]}], "totalRegistros": 1},
+    {"data": [{"numeroControlePNCP": "1"}], "totalRegistros": "1"},
+    {"data": [{"numeroControlePNCP": ["1"]}], "totalRegistros": 1},
+])
+def test_formato_inesperado_e_pncperro_e_nao_derruba_a_fase(monkeypatch, dados):
+    monkeypatch.setattr(Cliente, "get",
+                        lambda self, *a, **k: {**dados, "paginasRestantes": 0})
+    with pytest.raises(PncpErro, match="formato inesperado"):
+        ler_uma(monkeypatch)
+
+
+@pytest.mark.parametrize("caminho", [CONTRATACOES, ATAS])
+def test_releitura_vazia_nao_apaga_o_que_ja_tinha_vindo(monkeypatch, caminho):
+    """Mudou no meio e, relido, o portal responde 204: engasgo, não lista vazia."""
+    portal = Portal(6, 2, no_pedido(1, lambda p: p.sair(0)))
+    original = portal.get
+    portal.get = lambda *a, **k: original(*a, **k) if len(portal.pedidas) < 3 else None
+    with pytest.raises(PncpErro, match="lista incompleta"):
+        ler(monkeypatch, portal, caminho)
 
 
 def test_lista_que_faltou_registro_fica_para_refazer(monkeypatch):
