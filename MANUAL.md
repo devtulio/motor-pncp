@@ -186,8 +186,12 @@ cabeçalhos diferentes, a lista é relida até 2 vezes (o plano pode ter mudado
 agora); persistindo, faltando campo ou sem resposta da rota, é `PncpErro`:
 nunca plano parcial.
 
-Quem guardou PCA grande com versão anterior pode ter itens faltando: releia a
-janela inteira desses órgãos uma vez.
+Quem guardou PCA com versão anterior à 1.17.3 pode ter itens ou planos inteiros
+faltando (por isto e pelo último dia do período, acima): releia a janela inteira
+uma vez.
+
+Conferido no portal com a 1.17.3 em 22/12/2026, em quatro órgãos (11.861, 28.280,
+20.211 e 13.598 itens): cada plano com a quantidade do portal, sem repetidos.
 
 ### `consultar_orgao(cnpj) -> Orgao | None`
 
@@ -975,8 +979,8 @@ O resumo separa por host, porque eles caem independentemente:
 
 | Host | Fases | 2026-09-06 | 2026-09-07 | 2026-09-08 | 2026-09-19 | 2026-12-08 | 2026-12-09 | 2026-12-08 | 2026-12-09 |
 |---|---|---|---|---|---|---|---|---|---|
-| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, a 1.17.0 em 21/12/2026, a 1.17.1 e a 1.17.2 em 22/12/2026, 7/7; a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
-| `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3, v1.16.0, v1.17.0, v1.17.1 e v1.17.2, com a fase `modalidades`: 20 iguais) |
+| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, a 1.17.0 em 21/12/2026, a 1.17.1, a 1.17.2 e a 1.17.3 em 22/12/2026, 7/7; a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
+| `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3, v1.16.0, v1.17.0, v1.17.1, v1.17.2 e v1.17.3, com a fase `modalidades`: 20 iguais) |
 | Banco Central | `ipca` | ok | ok | ok | ok | ok | ok |
 
 `termos_aditivos` também não faz parte do diagnóstico do CLI: na 1.17.1 foi

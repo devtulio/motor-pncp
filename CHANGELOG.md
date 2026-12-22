@@ -10,13 +10,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   fora). Até a 1.17.1 o plano saía incompleto sem aviso; na 1.17.2 a consulta
   falhava. Agora o plano com repetidos é buscado inteiro na API de Integração e
   sai num registro só, com os mesmos nomes de campo; se não der para completar,
-  `PncpErro`. **Quem guardou PCA grande com versão anterior deve reler a janela
-  desses órgãos uma vez.**
+  `PncpErro`.
 - `pca`: o portal não inclui o último dia do período (`dataFim`) nesta rota. Um
   plano atualizado nesse dia, na emenda de duas janelas ou no corte de uma janela
   dividida por estouro de tempo ficava de fora sem aviso, em todas as versões
   anteriores. O motor agora pede o dia seguinte. As outras rotas incluem o
   último dia e não mudam.
+
+**Quem guardou PCA com versão anterior deve reler a janela inteira uma vez:**
+pelos dois defeitos, podem faltar itens de um plano ou planos inteiros.
 
 ## [1.17.2] — 2026-12-22
 
