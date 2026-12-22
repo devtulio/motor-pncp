@@ -376,7 +376,8 @@ def test_termos_aditivos_completa_lista_menor_que_a_quantidade(
 
 @pytest.mark.parametrize("respostas, paginas", [
     ({None: [1, 2], 1: [1, 2]}, [None, 1, 2]),                            # página 2 vazia
-    ({None: [1, 2], **{n: [1, 2] for n in range(1, 9)}}, [None, 1, 2]),   # ignora `pagina`
+    # portal ignora `pagina` e troca a ordem: para no teto, não repete para sempre
+    ({None: [1, 2], **{n: [1, 2][::(-1) ** n] for n in range(1, 50)}}, [None, 1, 2, 3, 4]),
 ])
 def test_termos_aditivos_avisa_e_entrega_o_que_veio_se_ainda_faltar(
         monkeypatch, caplog, respostas, paginas):
@@ -386,6 +387,24 @@ def test_termos_aditivos_avisa_e_entrega_o_que_veio_se_ainda_faltar(
     assert len(termos) == 2 and pedidas == paginas
     assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
         ("WARNING", "termos do contrato 1/2024/7 incompletos: 2 de 3")]
+
+
+def test_termos_aditivos_falha_na_pagina_nao_vira_lista_parcial(monkeypatch):
+    """Falha ≠ ausência: o contrato vai para `on_erro` e o seguinte segue."""
+    def get_fake(self, base, caminho, params, **k):
+        if caminho.endswith("/quantidade"):
+            return 2
+        if params:
+            raise PncpErro("HTTP 503")
+        return [{"sequencialTermoContrato": n} for n in ([1] if "/7/" in caminho else [1, 2])]
+
+    monkeypatch.setattr(Cliente, "get", get_fake)
+    contratos = [{"orgao_cnpj": "1", "ano": 2024, "sequencial": s} for s in (7, 8)]
+    erros = []
+    saida = list(Motor().termos_aditivos(
+        contratos, on_erro=lambda c, e: erros.append(c["sequencial"])))
+    assert erros == [7]
+    assert [(c["sequencial"], len(t)) for c, t in saida] == [(8, 2)]
 
 
 def test_termos_aditivos_continua_apos_falha_de_um_contrato(monkeypatch):

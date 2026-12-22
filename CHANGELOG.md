@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.17.1] — 2026-12-22
 
 ### Fixed
 - `termos_aditivos`: a rota de termos pagina, e o motor não conferia a lista

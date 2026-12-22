@@ -740,25 +740,27 @@ class Motor:
         tudo o que foi medido (até 24 termos). Só se vier menos que
         `quantidade` pede as páginas. Página curta não é fim: o teto de
         `tamanhoPagina` desta rota é desconhecido; o fim é a página vazia
-        (ou igual à anterior, se o portal ignorar `pagina`)."""
+        (medido: além do fim vem 204)."""
         caminho = f"/v1/orgaos/{cnpj}/contratos/{ano}/{sequencial}/termos"
         termos = self._cliente.get(self._base_pncp, caminho, {}, modo_404="erro") or []
         vistos = {t.get("sequencialTermoContrato") for t in termos}
-        pagina, anterior = 1, None
-        while len(termos) < quantidade:
+        # teto: se `pagina` funciona, cada página traz ao menos um termo
+        for pagina in range(1, quantidade + 2):
+            if len(termos) >= quantidade:
+                break
             lote = self._cliente.get(
                 self._base_pncp, caminho,
-                {"pagina": pagina, "tamanhoPagina": 100}, modo_404="erro") or []
-            if not lote or lote == anterior:
-                # sem "em host/rota": essa forma é a das falhas de requisição
-                _log.warning("termos do contrato %s/%s/%s incompletos: %d de %d",
-                             cnpj, ano, sequencial, len(termos), quantidade)
+                {"pagina": pagina, "tamanhoPagina": 100}, modo_404="erro")
+            if not lote:
                 break
             # a página 1 costuma repetir o que a chamada sem parâmetros trouxe
             novos = [t for t in lote if t.get("sequencialTermoContrato") not in vistos]
             termos += novos
             vistos.update(t.get("sequencialTermoContrato") for t in novos)
-            pagina, anterior = pagina + 1, lote
+        if len(termos) < quantidade:
+            # sem "em host/rota": essa forma é a das falhas de requisição
+            _log.warning("termos do contrato %s/%s/%s incompletos: %d de %d",
+                         cnpj, ano, sequencial, len(termos), quantidade)
         return termos
 
     def termos_aditivos(self, contratos: Iterable[dict], *,
@@ -773,6 +775,8 @@ class Motor:
         que já foi verificado e não precisa checar de novo). Termo
         aditivo é evento raro e definitivo por contrato — ao contrário de
         itens, não há necessidade de revisitar o que já foi verificado.
+        Exceção: se o portal entregar menos termos do que anuncia, a lista
+        sai incompleta, com um `WARNING` no logger `motor_pncp`.
         """
         disjuntor = Disjuntor(self._config)
         pendentes = list(contratos)
