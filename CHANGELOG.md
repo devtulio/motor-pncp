@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.17.2] — 2026-12-22
 
 ### Fixed
 - Listas em lote (contratações, contratos, atas, PCA): se o portal mudava a
