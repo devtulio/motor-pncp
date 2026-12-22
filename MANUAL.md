@@ -176,8 +176,10 @@ de `/pca/{ano}/{sequencial}/itens/quantidade` em todos os planos medidos, de
 quatro órgãos). Quando há repetidos, o motor busca só os planos afetados em
 `/v1/orgaos/{cnpj}/pca/{ano}/{sequencial}/itens` (`api/pncp`) e entrega cada um
 num registro só, com o cabeçalho e os nomes de campo de sempre. Se a quantidade
-não bater, houver repetidos também ali, faltar campo ou a rota não responder, é
-`PncpErro`: nunca plano parcial.
+não bater, houver repetidos também ali ou os pedaços do plano tiverem
+cabeçalhos diferentes, a lista é relida até 2 vezes (o plano pode ter mudado
+agora); persistindo, faltando campo ou sem resposta da rota, é `PncpErro`:
+nunca plano parcial.
 
 Quem guardou PCA grande com versão anterior pode ter itens faltando: releia a
 janela inteira desses órgãos uma vez.

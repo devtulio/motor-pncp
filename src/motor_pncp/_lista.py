@@ -32,6 +32,10 @@ FOLGA = 20      # consultas além de uma leitura inteira: sem teto, um portal
                 # que prometesse sempre mais uma página não teria fim
 
 
+class NaoConfere(PncpErro):
+    """O plano do PCA e a rota de itens não batem: pode ter mudado agora."""
+
+
 class Pagina(typing.NamedTuple):
     registros: list
     restantes: int
@@ -44,6 +48,7 @@ class Acervo:
     def __init__(self):
         self._por_chave, self._unidades, self.total = {}, set(), None
         self.linhas = collections.Counter()  # plano do PCA -> itens, com repetidos
+        self._sem_itens = set()  # planos do PCA que vieram vazios
         self.parada = False  # lida até o fim sem o total cair
 
     @property
@@ -57,13 +62,16 @@ class Acervo:
             chave, unidades = _identificar(r)
             self._unidades.update(unidades)
             self._por_chave[chave] = r
-            if unidades and isinstance(unidades[0], tuple):
-                self.linhas[unidades[0][0]] += len(unidades)
+            if isinstance(r, dict) and r.get("idPcaPncp"):
+                self.linhas[r["idPcaPncp"]] += len(unidades)
+                if not unidades:
+                    self._sem_itens.add(chave)
 
     def embaralhado(self):
         """PCA em que veio o número de linhas anunciado, mas há repetidos."""
-        return (self.parada and not self.completo()
-                and sum(self.linhas.values()) == self.total)
+        linhas = sum(self.linhas.values())
+        return (self.parada and linhas > len(self._unidades)
+                and self.total in (linhas, linhas + len(self._sem_itens)))
 
     def completar_planos(self, buscar_plano):
         """Troca cada plano com repetidos por um registro só, com todos os
@@ -78,8 +86,8 @@ class Acervo:
                 pedacos = [o for o in self._por_chave.values()
                            if o.get("idPcaPncp") == plano]
                 if any({**o, "itens": 0} != {**r, "itens": 0} for o in pedacos):
-                    raise PncpErro(f"plano {plano} em pedaços com cabeçalhos diferentes")
-                modelo = next(o["itens"][0] for o in pedacos if o["itens"])
+                    raise NaoConfere(f"plano {plano} em pedaços com cabeçalhos diferentes")
+                modelo = next(o["itens"][0] for o in pedacos if o.get("itens"))
                 saida[plano] = {**r, "itens": [
                     _com_os_nomes_da_lista(i, modelo)
                     for i in buscar_plano(plano, self.linhas[plano])]}
@@ -90,7 +98,11 @@ class Acervo:
         return self._por_chave.get(_identificar(registro)[0]) == registro
 
     def completo(self):
-        return self.total is None or len(self._unidades) >= self.total
+        # não se sabe se o portal conta um plano sem itens como uma linha:
+        # aceita as duas contas, mas a segunda só sem nenhum repetido
+        n = len(self._unidades)
+        return self.total is None or n >= self.total or (
+            n == sum(self.linhas.values()) and n + len(self._sem_itens) >= self.total)
 
     def __str__(self):
         return f"{len(self._unidades)} de {self.total}"
@@ -100,9 +112,9 @@ def _identificar(r):
     """(chave, unidades que ele vale em `totalRegistros`). No PCA o total
     conta ITENS e um plano grande vem repartido em vários registros."""
     r = r if isinstance(r, dict) else {"": r}
-    if r.get("idPcaPncp") and isinstance(r.get("itens"), list):
+    if r.get("idPcaPncp"):
         return (json.dumps(r, sort_keys=True),
-                [(r["idPcaPncp"], i.get("numeroItem")) for i in r["itens"]])
+                [(r["idPcaPncp"], i.get("numeroItem")) for i in r.get("itens") or []])
     chave = (r.get("numeroControlePNCPAta") or r.get("numeroControlePNCP")
              or json.dumps(r, sort_keys=True))
     return chave, [chave]
@@ -125,26 +137,29 @@ def ler(buscar, campo_da_ordem, ao_reler, buscar_plano):
     """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?).
     Releitura vazia de uma lista que tinha registros não é completa."""
     acervo, completa, ultima = _em_ordem(buscar)
-    if acervo.embaralhado():
-        acervo.completar_planos(buscar_plano)
-        return acervo, True
-    if completa or ultima == 1:
-        return acervo, completa
-    ao_reler()
-    if campo_da_ordem:
-        invertida = _ao_contrario(buscar, campo_da_ordem, ultima)
-        if invertida:
-            acervo, completa = invertida
-            return acervo, completa and bool(acervo.registros)
-    for _ in range(RELEITURAS):
-        acervo, completa, _ = _em_ordem(buscar)
-        if acervo.embaralhado():
-            acervo.completar_planos(buscar_plano)
-            return acervo, True
-        completa = completa and bool(acervo.registros)
+    for releituras in range(RELEITURAS + 1):
+        if releituras:
+            acervo, completa, _ = _em_ordem(buscar)
+            completa = completa and bool(acervo.registros)
         if completa:
+            return acervo, True
+        if acervo.embaralhado():
+            try:
+                acervo.completar_planos(buscar_plano)
+                return acervo, True
+            except NaoConfere:
+                # plano que mudou no meio da leitura também vem repetido
+                if releituras == RELEITURAS:
+                    raise
+        elif ultima == 1:
             break
-    return acervo, completa
+        if not releituras:
+            ao_reler()
+            invertida = campo_da_ordem and _ao_contrario(buscar, campo_da_ordem, ultima)
+            if invertida:
+                acervo, completa = invertida
+                return acervo, completa and bool(acervo.registros)
+    return acervo, False
 
 
 def _em_ordem(buscar):

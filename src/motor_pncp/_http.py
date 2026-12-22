@@ -583,7 +583,7 @@ class Cliente:
         try:
             acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler,
                                           self._itens_do_plano)
-        except (TypeError, AttributeError) as e:
+        except (TypeError, AttributeError, ValueError, LookupError) as e:
             raise PncpErro(f"registro em formato inesperado em {caminho}: {e}") from e
         if not completa:
             raise PncpErro(
@@ -609,13 +609,14 @@ class Cliente:
                             f"/v1/orgaos/{cnpj}/pca/{ano}/{int(sequencial)}/itens",
                             {"pagina": pagina, "tamanhoPagina": 5000}, modo_404="retry")
             itens += lote or []
-            if not lote or (len(itens) >= quantos and len(lote) < 5000):
+            if not lote or len(itens) > quantos or (
+                    len(itens) == quantos and len(lote) < 5000):
                 break
         distintos = len({json.dumps(i, sort_keys=True) for i in itens})
         if not len(itens) == distintos == quantos:
-            raise PncpErro(
-                f"plano {plano} incompleto na rota de itens: "
-                f"{min(len(itens), distintos)} de {quantos} — não gravar como completo")
+            raise _lista.NaoConfere(
+                f"plano {plano} não confere na rota de itens: {len(itens)} itens, "
+                f"{distintos} distintos, de {quantos} — não gravar como completo")
         return itens
 
     def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
