@@ -202,6 +202,13 @@ de buscá-los (chamada cara). `contratos`: mesmo formato de dict que
 vazia quando não há aditivo (ainda assim gerado, pra você saber que já
 foi verificado).
 
+Se a lista vier com menos termos do que o portal anuncia em
+`termos/quantidade`, o motor busca as páginas até vir uma vazia.
+Se ainda faltar, entrega o que veio e registra um `WARNING`
+(`termos do contrato CNPJ/ano/sequencial incompletos: 2 de 3`): a contagem
+do portal pode divergir da lista, e falhar prenderia o contrato para
+sempre. Lista completa não custa requisição a mais.
+
 ### `ipca(inicio=None) -> Iterator[dict]` — **DEPRECADO em `Motor` desde 1.2.0**
 
 Use a função de módulo `motor_pncp.ipca(inicio=None, *, config=Config(),
@@ -584,7 +591,9 @@ tentativa=2 causa=http503 espera=3.1s`) — host e caminho, para separar
 Consulta de Integração; também quando o portal responde 204/404 "sem
 registros" (`... status=404 tentativa=1 (sem registros)`). `WARNING`: uma
 linha quando as tentativas se esgotam e uma por HTTP 429 (`HTTP 429 em
-<host/caminho> tentativa=1 support_id=...`), também com host e caminho.
+<host/caminho> tentativa=1 support_id=...`), também com host e caminho. Lista de termos
+aditivos incompleta também gera um `WARNING`, sem host nem caminho, porque não
+é falha de requisição.
 
 Para contar chamadas por host pelo log: cada requisição que sai termina
 em exatamente uma linha `GET`, uma `retry` ou um `WARNING` de tentativas

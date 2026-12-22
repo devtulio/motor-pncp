@@ -2,6 +2,15 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- `termos_aditivos`: a rota de termos pagina, e o motor não conferia a lista
+  contra a quantidade anunciada pelo portal. Agora, se vier menos, busca as
+  páginas; se ainda faltar, entrega o que veio e registra um `WARNING`.
+  Nenhum corte foi observado (até 24 termos por contrato, a lista veio
+  inteira): é proteção, sem requisição a mais no caso comum.
+
 ## [1.17.0] — 2026-12-21
 
 ### Added

@@ -343,6 +343,51 @@ def test_termos_aditivos_busca_quando_ha_quantidade(monkeypatch):
     assert all(isinstance(t, TermoAditivo) for t in termos)
 
 
+def _portal_de_termos(monkeypatch, quantidade, respostas):
+    """`respostas`: página pedida (None = sem parâmetros) → sequenciais."""
+    pedidas = []
+
+    def get_fake(self, base, caminho, params, **k):
+        if caminho.endswith("/quantidade"):
+            return quantidade
+        pagina = params.get("pagina")
+        pedidas.append(pagina)
+        return [{"sequencialTermoContrato": n} for n in respostas.get(pagina, [])] or None
+
+    monkeypatch.setattr(Cliente, "get", get_fake)
+    return pedidas
+
+
+@pytest.mark.parametrize("quantidade, respostas, esperados, paginas", [
+    (2, {None: [1, 2]}, [1, 2], [None]),                     # completa: nenhuma chamada a mais
+    (1, {None: [1, 2]}, [1, 2], [None]),                     # veio mais que o anunciado: segue
+    (5, {None: [1, 2], 1: [1, 2], 2: [3, 4], 3: [5]}, [1, 2, 3, 4, 5], [None, 1, 2, 3]),
+    (3, {None: [1], 1: [2], 2: [3]}, [1, 2, 3], [None, 1, 2]),  # página curta não é fim
+])
+def test_termos_aditivos_completa_lista_menor_que_a_quantidade(
+        monkeypatch, caplog, quantidade, respostas, esperados, paginas):
+    pedidas = _portal_de_termos(monkeypatch, quantidade, respostas)
+    contrato = {"orgao_cnpj": "1", "ano": 2024, "sequencial": 7}
+    [(_, termos)] = list(Motor().termos_aditivos([contrato]))
+    assert [t.raw["sequencialTermoContrato"] for t in termos] == esperados
+    assert pedidas == paginas
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("respostas, paginas", [
+    ({None: [1, 2], 1: [1, 2]}, [None, 1, 2]),                            # página 2 vazia
+    ({None: [1, 2], **{n: [1, 2] for n in range(1, 9)}}, [None, 1, 2]),   # ignora `pagina`
+])
+def test_termos_aditivos_avisa_e_entrega_o_que_veio_se_ainda_faltar(
+        monkeypatch, caplog, respostas, paginas):
+    pedidas = _portal_de_termos(monkeypatch, 3, respostas)
+    contrato = {"orgao_cnpj": "1", "ano": 2024, "sequencial": 7}
+    [(_, termos)] = list(Motor().termos_aditivos([contrato]))
+    assert len(termos) == 2 and pedidas == paginas
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "termos do contrato 1/2024/7 incompletos: 2 de 3")]
+
+
 def test_termos_aditivos_continua_apos_falha_de_um_contrato(monkeypatch):
     boa = {"orgao_cnpj": "1", "ano": 2024, "sequencial": 1, "id": "boa"}
     ruim = {"orgao_cnpj": "2", "ano": 2024, "sequencial": 2, "id": "ruim"}

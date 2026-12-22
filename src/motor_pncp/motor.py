@@ -10,6 +10,7 @@ direto, outro tem storage próprio); o motor não escolhe por eles.
 Ver README.md para o porquê de cada limiar de resiliência (em `Config`).
 """
 import concurrent.futures
+import logging
 import time
 import warnings
 from collections.abc import Iterable, Iterator
@@ -29,6 +30,8 @@ from .dominio import (
 )
 from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
 from .tipos import Ata, Contratacao, Contrato, Item, Orgao, PlanoPca, Resultado, TermoAditivo
+
+_log = logging.getLogger("motor_pncp")
 
 BASE = "https://pncp.gov.br/api/consulta"
 # Itens, resultados, termos aditivos e órgãos ficam na API interna do
@@ -732,11 +735,31 @@ class Motor:
             return r.get("quantidade", 0)
         return r or 0
 
-    def _termos_do_contrato(self, cnpj, ano, sequencial):
-        return self._cliente.get(
-            self._base_pncp,
-            f"/v1/orgaos/{cnpj}/contratos/{ano}/{sequencial}/termos",
-            {}, modo_404="erro") or []
+    def _termos_do_contrato(self, cnpj, ano, sequencial, quantidade):
+        """A rota pagina, mas sem parâmetros devolveu a lista inteira em
+        tudo o que foi medido (até 24 termos). Só se vier menos que
+        `quantidade` pede as páginas. Página curta não é fim: o teto de
+        `tamanhoPagina` desta rota é desconhecido; o fim é a página vazia
+        (ou igual à anterior, se o portal ignorar `pagina`)."""
+        caminho = f"/v1/orgaos/{cnpj}/contratos/{ano}/{sequencial}/termos"
+        termos = self._cliente.get(self._base_pncp, caminho, {}, modo_404="erro") or []
+        vistos = {t.get("sequencialTermoContrato") for t in termos}
+        pagina, anterior = 1, None
+        while len(termos) < quantidade:
+            lote = self._cliente.get(
+                self._base_pncp, caminho,
+                {"pagina": pagina, "tamanhoPagina": 100}, modo_404="erro") or []
+            if not lote or lote == anterior:
+                # sem "em host/rota": essa forma é a das falhas de requisição
+                _log.warning("termos do contrato %s/%s/%s incompletos: %d de %d",
+                             cnpj, ano, sequencial, len(termos), quantidade)
+                break
+            # a página 1 costuma repetir o que a chamada sem parâmetros trouxe
+            novos = [t for t in lote if t.get("sequencialTermoContrato") not in vistos]
+            termos += novos
+            vistos.update(t.get("sequencialTermoContrato") for t in novos)
+            pagina, anterior = pagina + 1, lote
+        return termos
 
     def termos_aditivos(self, contratos: Iterable[dict], *,
                         on_erro=None) -> Iterator[tuple[dict, list[TermoAditivo]]]:
@@ -762,7 +785,7 @@ class Motor:
                 termos = []
                 if qtd:
                     termos = [TermoAditivo(t) for t in self._termos_do_contrato(
-                        c["orgao_cnpj"], c["ano"], c["sequencial"])]
+                        c["orgao_cnpj"], c["ano"], c["sequencial"], qtd)]
                 disjuntor.sucesso()
                 yield c, termos
             except ItensIndisponiveis as e:
