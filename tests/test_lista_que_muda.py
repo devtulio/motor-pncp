@@ -133,6 +133,25 @@ def test_fora_da_ordem_esperada_nunca_perde_em_silencio(monkeypatch):
     assert falhas < 400
 
 
+def test_paginas_inteiras_fora_de_ordem_abandonam_a_leitura_ao_contrario():
+    """Crescente dentro de cada página, decrescente entre elas."""
+    from motor_pncp import _lista
+
+    paginas = [[Portal.novo(n + i, n + i) for i in range(3)] for n in (300, 200, 100)]
+    assert _lista._ao_contrario(
+        lambda n: _lista.Pagina(paginas[n - 1], 3 - n, 9), "dataAtualizacaoGlobal", 3) is None
+
+
+def test_lote_de_mesma_data_maior_que_a_pagina(monkeypatch):
+    for semente in range(100):
+        rng = random.Random(semente)
+        portal = Portal(60, 5, lambda p, i, rng=rng: rng.random() < 0.4 and (
+            p.atualizar if rng.random() < 0.5 else p.sair)(rng.randrange(len(p.lista))))
+        portal.lista = [Portal.novo(i, i // 25) for i in range(60)]
+        lidos = set(controles(ler(monkeypatch, portal)))
+        assert not {str(i) for i in range(60)} - portal.sairam - lidos, semente
+
+
 @pytest.mark.parametrize("caminho", [CONTRATACOES, ATAS])
 def test_registro_que_nunca_aparece_e_falha_com_os_numeros(monkeypatch, caminho):
     portal = Portal(6, 2)

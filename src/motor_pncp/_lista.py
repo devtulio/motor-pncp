@@ -133,6 +133,8 @@ def _ao_contrario(buscar, campo, ultima):
             if inicio_da_seguinte and novas[-1] > inicio_da_seguinte:
                 return None
             inicio_da_seguinte = novas[0]
+        elif datas and not any(acervo.tem(r) for r in pagina.registros):
+            return None  # página inteira mais nova que o fim: fora de ordem
         acervo.guardar(pagina)
     # Quem mudou no caminho foi para o fim, com data >= `corte` (a mais nova
     # quando a volta começou): basta descer do fim até passar dela. Quem muda
