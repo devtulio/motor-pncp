@@ -69,6 +69,12 @@ ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao",
                     "/v1/pca/atualizacao")
 
 
+def dias_alem_do_fim(chave_fim):
+    """O PCA (`dataFim`) não inclui o último dia do período: pede-se o
+    seguinte. As outras rotas (`dataFinal`) incluem (medido em 22/12/2026)."""
+    return timedelta(days=1 if chave_fim == "dataFim" else 0)
+
+
 def _janela_dividivel(caminho, params):
     """A consulta é de uma rota dividida E a janela tem mais de 1 dia.
     Numa janela de 1 dia (ou nas datas ilegíveis) não há o que dividir, e o
@@ -78,7 +84,8 @@ def _janela_dividivel(caminho, params):
     ini = params.get("dataInicial") or params.get("dataInicio")
     fim = params.get("dataFinal") or params.get("dataFim")
     try:
-        return (datetime.strptime(str(fim), "%Y%m%d")
+        extra = dias_alem_do_fim("dataFim" if "dataFim" in params else "dataFinal")
+        return (datetime.strptime(str(fim), "%Y%m%d") - extra
                 > datetime.strptime(str(ini), "%Y%m%d"))
     except ValueError:
         return False

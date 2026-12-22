@@ -17,7 +17,7 @@ from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
 
 from . import bcb
-from ._http import USER_AGENT_PADRAO, Cliente
+from ._http import USER_AGENT_PADRAO, Cliente, dias_alem_do_fim
 from ._resiliencia import Adaptativo, Disjuntor
 from .configuracao import Config
 from .dominio import (
@@ -32,6 +32,7 @@ from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelad
 from .tipos import Ata, Contratacao, Contrato, Item, Orgao, PlanoPca, Resultado, TermoAditivo
 
 _log = logging.getLogger("motor_pncp")
+
 
 BASE = "https://pncp.gov.br/api/consulta"
 # Itens, resultados, termos aditivos e órgãos ficam na API interna do
@@ -305,15 +306,16 @@ class Motor:
         `(rótulo, params)` que cobrem exatamente [início, fim], ou `None`
         se a janela já tem 1 dia (ou as datas não são AAAAMMDD)."""
         ini_chave, fim_chave = chaves
+        extra = dias_alem_do_fim(fim_chave)
         try:
             a = datetime.strptime(params[ini_chave], "%Y%m%d").date()
-            b = datetime.strptime(params[fim_chave], "%Y%m%d").date()
+            b = datetime.strptime(params[fim_chave], "%Y%m%d").date() - extra
         except (KeyError, ValueError):
             return None
         if b <= a:
             return None
         meio = a + timedelta(days=(b - a).days // 2)
-        return [(amd(x), {**params, ini_chave: amd(x), fim_chave: amd(y)})
+        return [(amd(x), {**params, ini_chave: amd(x), fim_chave: amd(y + extra)})
                 for x, y in ((a, meio), (meio + timedelta(days=1), b))]
 
     def _janela_generica(self, caminho, params_extra, inicio, fim, *, rotulo_fase,
@@ -323,7 +325,8 @@ class Motor:
         de datas, sem o loop de modalidade de `contratacoes` (contratos,
         atas, PCA), e delega o download pra `_baixar_com_disjuntor`."""
         ini_chave, fim_chave = chaves_data
-        consultas = [(amd(a), {**params_extra, ini_chave: amd(a), fim_chave: amd(b)})
+        extra = dias_alem_do_fim(fim_chave)
+        consultas = [(amd(a), {**params_extra, ini_chave: amd(a), fim_chave: amd(b + extra)})
                     for a, b in janelas(inicio, fim)]
         yield from self._baixar_com_disjuntor(
             caminho, consultas, rotulo_fase=rotulo_fase, tipo=tipo,
@@ -512,7 +515,8 @@ class Motor:
 
         Este endpoint usa `dataInicio`/`dataFim` — os demais usam
         `dataInicial`/`dataFinal` (verificado contra a API real,
-        2026-07-29) — e rejeita datas anteriores a `DATA_INICIO_PCA`.
+        2026-07-29) — e rejeita datas anteriores a `DATA_INICIO_PCA`. O dia
+        `fim` entra: o portal não inclui o `dataFim`, e o motor pede o seguinte.
         """
         inicio = max(inicio, DATA_INICIO_PCA)
         if inicio > fim:

@@ -160,6 +160,11 @@ alterado sem mover a data do plano não aparece no incremental (medido em
 04–06/11). Para pegar essas alterações, use janela larga ou releia o plano
 inteiro de vez em quando — a cadência é decisão sua.
 
+O dia `fim` entra. O portal **não inclui** o último dia do período nesta rota
+(as outras incluem; medido em 22/12/2026), e o motor pede o dia seguinte. Até a
+1.17.2, plano atualizado no último dia pedido, na emenda de duas janelas ou no
+corte de uma janela dividida por estouro de tempo ficava de fora sem aviso.
+
 **Um plano pode vir em vários registros** com o mesmo `id_pca`, cada um com
 parte dos `itens`: some, não substitua.
 
