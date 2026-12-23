@@ -19,7 +19,7 @@ import collections
 import json
 import typing
 
-from .excecoes import PncpErro
+from .excecoes import ListaIncompleta, PncpErro
 
 # o que as rotas ordenam, medido no portal em 22/12/2026
 ORDEM = {
@@ -32,7 +32,7 @@ FOLGA = 20      # consultas além de uma leitura inteira: sem teto, um portal
                 # que prometesse sempre mais uma página não teria fim
 
 
-class NaoConfere(PncpErro):
+class NaoConfere(ListaIncompleta):
     """O plano do PCA e a rota de itens não batem: pode ter mudado agora."""
 
 

@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from motor_pncp import Motor, PncpErro
+from motor_pncp import ListaIncompleta, Motor, PncpErro
 from motor_pncp._http import Cliente
 from motor_pncp._resiliencia import Adaptativo
 
@@ -223,7 +223,7 @@ def test_releitura_vazia_nao_apaga_o_que_ja_tinha_vindo(monkeypatch, caminho):
     portal = Portal(6, 2, no_pedido(1, lambda p: p.sair(0)))
     original = portal.get
     portal.get = lambda *a, **k: original(*a, **k) if len(portal.pedidas) < 3 else None
-    with pytest.raises(PncpErro, match="lista incompleta"):
+    with pytest.raises(ListaIncompleta, match="lista incompleta em "):
         ler(monkeypatch, portal, caminho)
 
 

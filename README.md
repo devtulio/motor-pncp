@@ -136,7 +136,7 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
 - **Lista conferida.** O que chegou é comparado com o total que o portal
   anuncia. Se a lista mudou durante a leitura (um registro atualizado
   desloca os outros e esconderia um deles), o motor a relê; se ainda
-  faltar, é falha, não lista completa (o limite conhecido está no
+  faltar, é falha (`ListaIncompleta`), não lista completa (o limite conhecido está no
   [MANUAL.md](MANUAL.md#lista-que-muda-durante-a-leitura)). No PCA, em que
   o portal repete itens e omite outros, o plano é completado por outra rota.
 - **Contar sem paginar.** Volume de uma consulta se lê no envelope

@@ -28,7 +28,7 @@ from .dominio import (
     amd,
     janelas,
 )
-from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
+from .excecoes import EstouroDeTempo, ItensIndisponiveis, ListaIncompleta, PncpErro, SyncCancelado
 from .tipos import Ata, Contratacao, Contrato, Item, Orgao, PlanoPca, Resultado, TermoAditivo
 
 _log = logging.getLogger("motor_pncp")
@@ -161,6 +161,9 @@ class Motor:
         a janela de 1 dia que estoura segue como falha comum (repescagem,
         `consultas_falhas`). Nenhum período fica de fora: as duas metades
         cobrem exatamente a janela dividida.
+
+        **Lista que não fecha** (`ListaIncompleta`) é falha da consulta, mas
+        zera o disjuntor: o portal respondeu, só não entregou tudo.
         """
         disjuntor = Disjuntor(self._config)
         total = len(consultas)
@@ -169,16 +172,17 @@ class Motor:
         # sem mudar o protocolo (rótulo, lote, erro) de `Cliente.baixar`
         pendentes = dict(enumerate(consultas))
         proximo_indice = len(pendentes)
-        primeiro_erro = None
         feitas = 0
-        estouraram = set()  # índices cuja última falha foi estouro de tempo
+        falhas = {}  # índice -> (rótulo, última falha) da consulta
 
         def erro_final(mensagem):
-            # só estouro de tempo (janelas de 1 dia que o servidor não
-            # conseguiu responder): subclasse, pra quem está por cima saber
-            # que repetir a fase inteira não adianta
-            so_estouro = bool(pendentes) and set(pendentes) <= estouraram
-            erro = (EstouroDeTempo if so_estouro else PncpErro)(mensagem)
+            # só falhas de um mesmo tipo (janelas de 1 dia que o servidor não
+            # conseguiu responder, ou listas que não fecham): subclasse, pra
+            # quem está por cima saber que repetir a fase inteira não adianta
+            sobraram = [falhas[i][1] if i in falhas else None for i in pendentes]
+            classe = next((c for c in (EstouroDeTempo, ListaIncompleta) if sobraram
+                           and all(isinstance(e, c) for e in sobraram)), PncpErro)
+            erro = classe(mensagem)
             erro.consultas_falhas = [pendentes[i] for i in sorted(pendentes)]
             erro._refazer = (caminho, tamanho_pagina, rotulo_fase, tipo, dividir)
             return erro
@@ -255,16 +259,14 @@ class Motor:
                             # portal travado consultaria a árvore inteira
                             # (~45x os pedidos) antes de alguém desistir
                             if disjuntor.falha():
-                                parar_fase(primeiro_erro or str(erro))
+                                parar_fase(f"{rotulo}: {erro}")
                             continue
                         if erro:
-                            if isinstance(erro, EstouroDeTempo):
-                                estouraram.add(indice)
-                            else:
-                                estouraram.discard(indice)
-                            primeiro_erro = primeiro_erro or f"{rotulo}: {erro}"
-                            if disjuntor.falha():
-                                parar_fase(primeiro_erro)
+                            falhas[indice] = rotulo, erro
+                            if isinstance(erro, ListaIncompleta):
+                                disjuntor.sucesso()  # o portal respondeu
+                            elif disjuntor.falha():
+                                parar_fase(f"{rotulo}: {erro}")
                             continue
                         disjuntor.sucesso()
                         pendentes.pop(indice, None)
@@ -275,9 +277,10 @@ class Motor:
                 lote_atual = metades_novas
             if not pendentes:
                 return
+        rotulo, erro = falhas[min(pendentes)]
         raise erro_final(
             f"{rotulo_fase}: {len(pendentes)} de {total} consultas falharam "
-            f"(mesmo depois de repetidas) — {primeiro_erro}")
+            f"(mesmo depois de repetidas) — {rotulo}: {erro}")
 
     def refazer(self, erro: PncpErro) -> Iterator:
         """Repete só as consultas que falharam numa fase em lote.

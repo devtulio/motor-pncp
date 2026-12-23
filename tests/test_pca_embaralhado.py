@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from motor_pncp import Config, Motor, PncpErro
+from motor_pncp import Config, ListaIncompleta, Motor, PncpErro
 from motor_pncp._http import Cliente
 
 A, B = "12345678000199-0-000001/2026", "12345678000199-0-000002/2027"
@@ -131,11 +131,22 @@ def test_se_nao_der_para_completar_e_falha_e_nao_plano_parcial(
     with pytest.raises(PncpErro, match=erro) as e:
         coletar()
     assert len(e.value.consultas_falhas) == 1
+    # só é «lista incompleta» quando o portal respondeu e os itens não batem
+    assert isinstance(e.value, ListaIncompleta) == (erro not in ("codigoItem", "503"))
+
+
+def test_paginas_da_consulta_contam_a_rota_de_itens(monkeypatch):
+    fim = []
+    _, coletar = rodar(monkeypatch, EMBARALHADA,
+                       {A: [integracao(item(n)) for n in (1, 2, 3)]},
+                       evento=lambda e: fim.append(e) if e["tipo"] == "consulta_fim" else None)
+    coletar()
+    assert [e["paginas"] for e in fim] == [3 + 1]
 
 
 def test_linhas_a_menos_que_o_total_rele_e_falha_sem_ir_a_outra_rota(monkeypatch):
     pedidos, coletar = rodar(monkeypatch, EMBARALHADA, {}, total=9)
-    with pytest.raises(PncpErro, match="lista incompleta"):
+    with pytest.raises(ListaIncompleta, match="lista incompleta"):
         coletar()
     assert {p[1] for p in pedidos} == {"/v1/pca/atualizacao"}
 

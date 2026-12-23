@@ -2,6 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `ListaIncompleta`, subclasse de `PncpErro`: o portal respondeu, mas a lista não
+  fecha com o total anunciado. Quem captura `PncpErro` não precisa mudar nada. O
+  erro final da fase só tem esse tipo se todas as falhas que sobraram forem dele.
+
+### Fixed
+- Fases em lote: uma lista que não fecha contava no disjuntor como portal sem
+  resposta. Várias seguidas, por mais de 10 minutos, paravam a fase com o motivo
+  errado («sem nenhuma resposta boa»). Agora ela segue em `consultas_falhas`, mas
+  zera o disjuntor. Reproduzido em teste; não observado no portal. Efeito para
+  quem usa: com muitas listas assim, a fase vai até o fim em vez de parar cedo.
+- A mensagem do erro final trazia a primeira falha da fase, mesmo que essa
+  consulta já tivesse sido recuperada. Agora traz a de uma consulta que sobrou
+  ou, se o disjuntor parou a fase, a falha que o disparou.
+- `consulta_fim`: `paginas` não contava as páginas da rota de itens, usada para
+  completar um plano do PCA; `tentativas` já contava.
+
 ## [1.17.4] — 2026-12-23
 
 ### Fixed

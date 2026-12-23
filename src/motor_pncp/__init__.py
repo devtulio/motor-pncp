@@ -21,12 +21,13 @@ from .dominio import (
     num,
     primeiro,
 )
-from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
+from .excecoes import EstouroDeTempo, ItensIndisponiveis, ListaIncompleta, PncpErro, SyncCancelado
 from .motor import BASE, BASE_PNCP, Motor
 from .tipos import Ata, Contratacao, Contrato, Item, Orgao, PlanoPca, Resultado, TermoAditivo
 
 __all__ = [
-    "Motor", "Config", "PncpErro", "EstouroDeTempo", "SyncCancelado", "ItensIndisponiveis",
+    "Motor", "Config", "PncpErro", "EstouroDeTempo", "ListaIncompleta",
+    "SyncCancelado", "ItensIndisponiveis",
     "MODALIDADES", "DATA_INICIO_PNCP", "DATA_INICIO_PCA", "JANELA_MAX_DIAS",
     "BASE", "BASE_PNCP", "janelas", "amd", "num", "primeiro", "dt",
     "Contratacao", "Item", "Resultado", "Contrato", "Ata", "PlanoPca",

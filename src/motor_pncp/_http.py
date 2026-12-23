@@ -23,7 +23,7 @@ from typing import Literal
 from . import _lista, _ritmo, _tls
 from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
-from .excecoes import EstouroDeTempo, ItensIndisponiveis, PncpErro, SyncCancelado
+from .excecoes import EstouroDeTempo, ItensIndisponiveis, ListaIncompleta, PncpErro, SyncCancelado
 
 # Janela diária de manutenção do PNCP: 4h às 5h, horário de Brasília (resposta
 # oficial do MGI, SEI 66339129). UTC-3 fixo, sem tzdata: o Brasil não tem
@@ -549,7 +549,7 @@ class Cliente:
         portal engasgado no meio da listagem. Devolver o que já veio
         gravaria a janela como completa e a marca d'água engoliria o resto
         pra sempre (incidente real em produção); por isso levanta
-        `PncpErro`, e o mesmo vale se, relida, a lista seguir incompleta.
+        `PncpErro`; se, relida, a lista seguir incompleta, `ListaIncompleta`.
         """
         def buscar(pagina):
             dados = self.get(url_base, caminho,
@@ -593,7 +593,7 @@ class Cliente:
         except (TypeError, AttributeError, ValueError, LookupError) as e:
             raise PncpErro(f"registro em formato inesperado em {caminho}: {e}") from e
         if not completa:
-            raise PncpErro(
+            raise ListaIncompleta(
                 f"lista incompleta em {caminho}: {acervo} registros anunciados "
                 "— mudou durante a leitura ou o portal não entregou tudo; não "
                 "gravar a janela como completa")
@@ -615,6 +615,8 @@ class Cliente:
             lote = self.get(self._base_pncp,
                             f"/v1/orgaos/{cnpj}/pca/{ano}/{int(sequencial)}/itens",
                             {"pagina": pagina, "tamanhoPagina": 5000}, modo_404="retry")
+            if hasattr(self._ctx, "paginas"):
+                self._ctx.paginas += 1
             itens += lote or []
             if not lote or len(itens) > quantos or (
                     len(itens) == quantos and len(lote) < 5000):

@@ -303,7 +303,7 @@ medidos contra o PNCP real como default.
 | `pasta_ritmo` | `None` | Onde ficam esses arquivos; `None` = variável `MOTOR_PNCP_RITMO` ou `~/.motor_pncp/`. Desde 1.15.2 nenhuma espera lida deles passa de 15 min (ou de `bloqueio_429`/`retry_after_teto`, se maiores): valor não finito conta como 0 e bloqueio ou última requisição no futuro (relógio que andou adiantado, arquivo corrompido) é contido nesse teto, em vez de parar todos os processos que dividem a pasta. |
 | `retry_after_teto` | `120` (s) | Teto do que o portal pede em `Retry-After` (429 e 503). |
 | `falhas_consecutivas_limite` | `5` | Falhas seguidas a partir das quais o disjuntor passa a olhar o tempo sem sucesso. |
-| `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
+| `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Lista que não fecha não conta como falha aqui (desde 1.18.0): o portal respondeu. Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
 | `falhas_seguidas_teto` | `40` | Teto absoluto: desiste mesmo com o relógio aberto. Cobre a falha barata (escada curta durante storm), em que só o tempo deixaria mastigar a fila inteira. |
 | `dividir_janelas` | `True` | Desde 1.14.0. Nas rotas `/atualizacao` por CNPJ (`contratos`, `atas`, `pca`), uma janela que **estoura o tempo do servidor** (HTTP 500 depois de `corte_lento_s`, ou prazo de leitura esgotado) não é repetida: o motor a divide ao meio e consulta cada metade, até 1 dia. A janela de 1 dia, que não se divide, segue a escada normal de prazos. Ver [Janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor). `False` volta a repetir a janela inteira. |
 | `corte_lento_s` | `45` (s) | Desde 1.14.0. Um HTTP 500 que demora pelo menos isto, numa rota dividida por `dividir_janelas`, é estouro de tempo do servidor (os 12 medidos em 17/12/2026 ficaram entre 50,4 e 53,1 s). Um 500 mais rápido segue como falha transitória e é repetido. |
@@ -377,6 +377,7 @@ precisa de um `datetime` de verdade (ver abaixo).
 |---|---|
 | `PncpErro` | Falha de comunicação após esgotar as tentativas, ou fase abortada pelo disjuntor. Base de todas as outras. Numa fase em lote traz `consultas_falhas` — lista de `(rótulo, params)` que falharam ou nem foram tentadas — pra `Motor.refazer(erro)`; nos demais casos a lista é vazia. |
 | `EstouroDeTempo` | Desde 1.14.0. **Herda de `PncpErro`.** O servidor estourou o tempo de uma consulta por janela de datas (HTTP 500 lento ou prazo de leitura esgotado em `contratos`/`atas`/`pca`). Dentro do motor vira divisão da janela; chega a você só quando **todas** as falhas que sobraram são janelas de 1 dia que o servidor não conseguiu responder (divisão esgotada). Nesse caso repetir a fase inteira não adianta: use `consultas_falhas`/`refazer` mais tarde, ou deixe pra próxima sincronização. |
+| `ListaIncompleta` | Desde 1.18.0. **Herda de `PncpErro`.** O portal respondeu, mas a lista não fecha com o total anunciado, nem relida (ver [Lista que muda durante a leitura](#lista-que-muda-durante-a-leitura)). É falha da consulta (repescagem, `consultas_falhas`), mas zera o disjuntor: não é portal fora do ar. Chega a você só quando **todas** as falhas que sobraram são desse tipo; misturadas com outras, o erro é `PncpErro`. Use `refazer` mais tarde. |
 | `SyncCancelado` | Você levantou de dentro do `progresso` pra interromper a coleta. **Não herda de `PncpErro`** — se herdasse, um `except PncpErro` engoliria o cancelamento. |
 | `ItensIndisponiveis` | 404 numa listagem de UM registro específico (itens de uma contratação, termos de um contrato). Não é "sem registro" — é o portal ocupado; não marque como concluído. |
 
@@ -654,7 +655,7 @@ execução e contagem.
 
 | `tipo` | Quando | Campos |
 |---|---|---|
-| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `feitas` (desde 1.15.0: consultas já concluídas, o «n» de «n/total»; o `indice` também numera as metades de uma janela dividida e por isso passa de `total`), `passada` (1, ou 2 na repescagem), `registros`, `paginas`, `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas), `dividida` (desde 1.14.0: `True` quando a consulta estourou o tempo e foi trocada por duas metades; nesse caso `erro` vem `None`) |
+| `consulta_fim` | Cada consulta de uma fase em lote (contratações, contratos, atas, PCA) terminou, com ou sem erro | `rotulo_fase`, `rotulo`, `indice`, `total`, `feitas` (desde 1.15.0: consultas já concluídas, o «n» de «n/total»; o `indice` também numera as metades de uma janela dividida e por isso passa de `total`), `passada` (1, ou 2 na repescagem), `registros`, `paginas` (todas as lidas, com as da releitura; desde 1.18.0, também as da rota de itens do PCA), `duracao_s`, `erro` (texto ou `None`), `tentativas` (soma de todas as páginas), `dividida` (desde 1.14.0: `True` quando a consulta estourou o tempo e foi trocada por duas metades; nesse caso `erro` vem `None`) |
 | `tentativa` | Uma requisição falhou e vai ser repetida | `caminho`, `rotulo` (`None` em chamada avulsa, ex. `itens_da_compra`), `pagina`, `n`, `max` (teto daquela chamada: 5 padrão, 2 com escada curta, no 422 e no 429), `causa` (a mesma chave do log `DEBUG`: `http503`, `rede:TimeoutError`…), `espera_s` |
 | `manutencao` | Desde 1.13.0. O motor vai esperar a janela de manutenção do PNCP (4h–5h, Brasília) terminar antes de pedir | `espera_s` (segundos até as 5h) |
 | `recuperado` | Uma requisição deu certo depois de falhar | `caminho`, `rotulo`, `n` (a tentativa que deu certo) |
@@ -760,7 +761,8 @@ portal conta). Lista parada não custa requisição a mais. Se não conferir:
 | atas | na ordem normal, até 2 vezes | seguem a ordem de inclusão: uma ata atualizada pode entrar no meio |
 | PCA | na ordem normal, até 2 vezes | ordem não estável; com itens repetidos, ver [PCAs grandes](#o-portal-embaralha-os-pcas-grandes) |
 
-Se ainda faltar registro, a consulta falha com `PncpErro` («lista incompleta em
+Se ainda faltar registro, a consulta falha com `ListaIncompleta` (até a
+1.17.4, `PncpErro`; «lista incompleta em
 …: 6 de 7 registros anunciados»), entra na repescagem e, persistindo, em
 `consultas_falhas`, como qualquer outra. A releitura aparece no `progresso` («a
 lista mudou durante a leitura; lendo de novo…») e no log em `INFO`. Cada
@@ -814,6 +816,11 @@ limiares só mudam com medição — ligue o logger `motor_pncp` e conte os
 retries antes de propor outro valor.
 
 ### Disjuntor: falha ≠ ausência
+
+A mensagem do `PncpErro` que encerra a fase traz a falha de uma consulta que
+sobrou (a primeira da lista) ou, se o disjuntor parou a fase, a falha que o
+disparou. Até a 1.17.4 trazia a primeira falha da fase, mesmo que essa consulta
+já tivesse sido recuperada. As que faltam estão sempre em `consultas_falhas`.
 
 Quando `PncpErro` escapa de `contratacoes`/`contratos`/`atas`/`pca`, **o
 que já foi gerado antes já foi processado por você** — mas a fase não
