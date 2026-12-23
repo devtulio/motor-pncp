@@ -149,9 +149,11 @@ def test_um_ano_sem_resposta_invalida_a_reserva(portal, erro):
     falha_como_antes(portal)
 
 
-@pytest.mark.parametrize("campo", ["quantidade", "dataAtualizacaoGlobalPCA"])
-def test_plano_com_campo_nulo_invalida_a_reserva(portal, campo):
-    portal.planos.append({**plano(9, 1), campo: None})
+@pytest.mark.parametrize("campo, valor", [
+    ("quantidade", None), ("dataAtualizacaoGlobalPCA", None),
+    ("dataAtualizacaoGlobalPCA", "22/12/2026 12:00")])
+def test_plano_com_campo_ilegivel_invalida_a_reserva(portal, campo, valor):
+    portal.planos.append({**plano(9, 1), campo: valor})
     falha_como_antes(portal)
 
 

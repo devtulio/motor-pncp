@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from . import _lista, _ritmo, _tls
@@ -669,7 +669,7 @@ class Cliente:
             dia = datetime.strptime(params["dataInicio"], "%Y%m%d").date()
             planos = [p for ano in range(DATA_INICIO_PCA.year, dia.year + 3)
                       for p in self._planos_do_ano(params["cnpj"], ano)
-                      if p["dataAtualizacaoGlobalPCA"][:10] == dia.isoformat()]
+                      if date.fromisoformat(p["dataAtualizacaoGlobalPCA"][:10]) == dia]
             if not planos:
                 raise PncpErro("nenhum plano com atualização nesse dia")
             _log.info("PCA de %s, dia %s: %d plano(s) pela rota de reserva",

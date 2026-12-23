@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- `pca`, rota de reserva: um plano com data de atualização fora do formato era
+  ignorado sem aviso; agora invalida a reserva, e a consulta segue como antes. Não
+  observado no portal.
+
 ## [1.19.0] — 2026-12-23
 
 ### Added
