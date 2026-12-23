@@ -14,7 +14,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   janela), segue valendo o último. Reproduzido com páginas reais e uma resposta
   final montada; não observado no portal. Atas e PCA não usavam essa releitura.
   Efeito para quem usa: uma lista em que entram e saem registros durante a mesma
-  leitura pode falhar com `PncpErro` e ir para `consultas_falhas`.
+  leitura, ou em que uma página venha atrasada, pode falhar com `PncpErro` e ir
+  para `consultas_falhas`. Os casos que ainda passam sem aviso estão no MANUAL,
+  em «Lista que muda durante a leitura».
 
 ## [1.17.3] — 2026-12-22
 

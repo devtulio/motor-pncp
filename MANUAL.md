@@ -765,8 +765,9 @@ o último recebido. Mas se ele também **subiu** em algum momento da consulta, a
 páginas podem ter vindo de versões diferentes da lista, e vale o maior total
 dessa releitura. Foi visto no portal em 22/12/2026, numa UF grande: uma página
 anunciou 1.100 registros e as outras 1.070, com um repetido e um faltando. Por
-isso, uma lista em que entram e saem registros durante a mesma leitura pode
-falhar mesmo sem perda.
+isso, pode falhar mesmo sem perda uma lista em que entram e saem registros
+durante a mesma leitura, ou em que uma página venha atrasada em relação às
+outras.
 
 Medido em 22/12/2026: com a lista parada, total = distintos em contratações,
 contratos e atas, também com registros de mesma data no corte da página; perda por lista que muda não foi observada no portal, o
@@ -775,9 +776,11 @@ registros da normal (863 e 453 contratações de uma UF, 116 de um órgão, 362
 contratos).
 
 Três limites. Se todas as páginas de uma leitura vierem da mesma versão velha,
-ela fecha, e o que entrou depois fica para a coleta seguinte. A exclusão de um registro e a entrada de outro **entre dois
-pedidos seguidos** (o intervalo inclui esperas de 429 e novas tentativas) não
-mudam o total e podem passar sem aviso. E, se o portal
+ela fecha, e o que entrou depois fica para a coleta seguinte. A saída de um registro compensada pela entrada de outro ou
+de vários **entre dois pedidos seguidos** (o intervalo inclui esperas de 429 e
+novas tentativas) pode passar sem aviso, mesmo que o total suba: quem saiu já foi
+contado e ocupa o lugar de quem faltou. O mesmo vale para páginas de versões
+diferentes da lista quando houve saída entre uma versão e outra. E, se o portal
 anunciar para sempre um total maior do que entrega numa lista parada, a
 consulta falha sempre: é de propósito, porque não dá para distinguir isso de
 registro perdido.
