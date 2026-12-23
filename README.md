@@ -132,7 +132,7 @@ Cada um destes virou uma decisão concreta no motor; quem consome herda.
   uma falha parcial. Exceção medida: em `contratos`, `atas` e `pca`, o
   500 de ~51 s é o corte do servidor e repetir a mesma janela não
   adianta — o motor a divide ao meio, até 1 dia (`EstouroDeTempo`,
-  `Config.dividir_janelas`).
+  `Config.dividir_janelas`). No PCA, o dia que ainda estoura vem de outra rota.
 - **Lista conferida.** O que chegou é comparado com o total que o portal
   anuncia. Se a lista mudou durante a leitura (um registro atualizado
   desloca os outros e esconderia um deles), o motor a relê; se ainda

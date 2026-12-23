@@ -25,7 +25,8 @@ class EstouroDeTempo(PncpErro):
     por CNPJ, em janela de mais de 1 dia, quando o PNCP responde HTTP 500
     depois de `Config.corte_lento_s` ou quando o prazo de leitura da
     chamada esgota (o servidor recebeu o pedido e não respondeu a tempo).
-    Na janela de 1 dia (nada a dividir) a chamada segue a escada normal de
+    Na janela de 1 dia (nada a dividir; no PCA, depois de tentar os planos
+    do dia na API de Integração) a chamada segue a escada normal de
     tentativas e prazos e, esgotada, também sai como `EstouroDeTempo`:
     medido em 17/12/2026, esse 500 é o corte de ~51 s do servidor, e
     repetir a MESMA janela só gasta outros ~51 s (a resposta de erro não

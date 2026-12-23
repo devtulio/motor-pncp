@@ -8,6 +8,7 @@ uma dependência nova ao empacotamento. Ver README.md.
 import concurrent.futures
 import email.utils
 import http.client
+import itertools
 import json
 import logging
 import random
@@ -23,6 +24,7 @@ from typing import Literal
 from . import _lista, _ritmo, _tls
 from ._resiliencia import Dedup, registrar_manutencao
 from .configuracao import Config
+from .dominio import DATA_INICIO_PCA
 from .excecoes import EstouroDeTempo, ItensIndisponiveis, ListaIncompleta, PncpErro, SyncCancelado
 
 # Janela diária de manutenção do PNCP: 4h às 5h, horário de Brasília (resposta
@@ -65,8 +67,12 @@ HTTP_TRANSITORIOS = (422, 500, 502, 503, 504)
 # janela e o servidor a corta em ~51 s com um HTTP 500 genérico (medido em
 # 17/12/2026, 12 de 12 entre 50,4 e 53,1 s). Nelas, estourar o tempo não se
 # repete: levanta `EstouroDeTempo` e o `Motor` divide a janela.
-ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao",
-                    "/v1/pca/atualizacao")
+ROTA_PCA = "/v1/pca/atualizacao"
+ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao", ROTA_PCA)
+# os 404 com que a lista de planos do PCA diz que ninguém tem plano no ano, ou
+# que este órgão não tem (e que a página passou do fim), medidos em 23/12/2026;
+# outro 404 é falha
+_SEM_PLANO = ("Nenhum Plano de Contratações Anual cadastrado", "Entidade inválido")
 
 
 def dias_alem_do_fim(chave_fim):
@@ -320,7 +326,8 @@ class Cliente:
             self.avisar_progresso(emitir)
 
     def get(self, url_base, caminho, params, *, tentativas=None, pacing=True,
-            modo_404: Literal["ausente", "erro", "retry"] = "ausente"):
+            modo_404: Literal["ausente", "erro", "retry"] = "ausente",
+            estouro_sobe=False):
         """GET com pacing e retry/backoff. Dict do JSON, ou None sem dados.
 
         `modo_404` decide o que um 404 significa — não é sempre a mesma
@@ -342,6 +349,9 @@ class Cliente:
         listagens de UM registro específico (itens de uma contratação,
         termos de um contrato), onde 404 também não significa "sem
         registro" (ver `ItensIndisponiveis`).
+
+        `estouro_sobe`: o 1º estouro de tempo levanta `EstouroDeTempo` mesmo
+        sem janela para dividir (quem chama tem outro caminho).
         """
         if tentativas is None:
             tentativas = self._adaptativo.tentativas_atual()
@@ -446,7 +456,7 @@ class Cliente:
                     continue
                 duracao = time.monotonic() - inicio
                 if (e.code == 500 and self._config.dividir_janelas
-                        and _janela_dividivel(caminho, params)
+                        and (estouro_sobe or _janela_dividivel(caminho, params))
                         and duracao >= self._config.corte_lento_s):
                     # uma linha por requisição também quando vira divisão: no
                     # padrão "HTTP N em ... após N tentativa(s)" que quem mede
@@ -510,7 +520,7 @@ class Cliente:
                 # embrulhado em URLError: é rede/WAF, não tamanho de janela, e
                 # dividir só multiplicaria os pedidos
                 if (self._config.dividir_janelas
-                        and _janela_dividivel(caminho, params)
+                        and (estouro_sobe or _janela_dividivel(caminho, params))
                         and isinstance(e, TimeoutError)):
                     _log.warning("rede em %s após %d tentativa(s): %s "
                                  "(estouro de tempo)", rota, tentativa + 1,
@@ -539,7 +549,8 @@ class Cliente:
                         "— o portal está lento ou fora do ar") from e
                 raise PncpErro(f"sem conexão com o PNCP ({e})") from e
 
-    def paginar(self, url_base, caminho, params, tamanho_pagina, pacing=True):
+    def paginar(self, url_base, caminho, params, tamanho_pagina, pacing=True,
+                estouro_sobe=False):
         """Todos os registros de uma consulta, cada um uma vez, conferidos
         contra o `totalRegistros` do envelope; se a lista mudou durante a
         leitura, é relida (ver `_lista`).
@@ -555,7 +566,8 @@ class Cliente:
             dados = self.get(url_base, caminho,
                              {**params, "pagina": pagina,
                               "tamanhoPagina": tamanho_pagina},
-                             pacing=pacing, modo_404="retry")
+                             pacing=pacing, modo_404="retry",
+                             estouro_sobe=estouro_sobe)
             if hasattr(self._ctx, "paginas"):
                 self._ctx.paginas += 1
             if not dados:
@@ -589,7 +601,7 @@ class Cliente:
 
         try:
             acervo, completa = _lista.ler(buscar, _lista.ORDEM.get(caminho), ao_reler,
-                                          self._itens_do_plano)
+                                          self._plano_embaralhado)
         except (TypeError, AttributeError, ValueError, LookupError) as e:
             raise PncpErro(f"registro em formato inesperado em {caminho}: {e}") from e
         if not completa:
@@ -599,6 +611,13 @@ class Cliente:
                 "gravar a janela como completa")
         return acervo.registros
 
+    def _plano_embaralhado(self, plano, quantos):
+        _log.info("PCA %s com itens repetidos entre as páginas; buscando os %d itens",
+                  plano, quantos)
+        self.avisar_progresso(f"o PNCP embaralhou as páginas do plano {plano}; "
+                              f"buscando os {quantos} itens em outra rota…")
+        return self._itens_do_plano(plano, quantos)
+
     def _itens_do_plano(self, plano, quantos):
         """Os `quantos` itens de um plano do PCA, pela API de Integração.
         Página curta não é fim se ainda falta item."""
@@ -606,10 +625,6 @@ class Cliente:
         if not partes:
             raise PncpErro(f"número de plano do PCA em formato inesperado: {plano}")
         cnpj, sequencial, ano = partes.groups()
-        _log.info("PCA %s com itens repetidos entre as páginas; buscando os %d itens",
-                  plano, quantos)
-        self.avisar_progresso(f"o PNCP embaralhou as páginas do plano {plano}; "
-                              f"buscando os {quantos} itens em outra rota…")
         itens = []
         for pagina in range(1, quantos + 2):
             lote = self.get(self._base_pncp,
@@ -628,6 +643,68 @@ class Cliente:
                 f"{distintos} distintos, de {quantos} — não gravar como completo")
         return itens
 
+    def _ler_consulta(self, url_base, caminho, params, tamanho_pagina):
+        """Os registros de uma consulta. No PCA, o dia único que estoura o
+        tempo não tem o que dividir: tenta a rota de reserva e, se ela não
+        servir, segue com as tentativas de sempre."""
+        if caminho == ROTA_PCA and not _janela_dividivel(caminho, params):
+            try:
+                return list(self.paginar(url_base, caminho, params, tamanho_pagina,
+                                         estouro_sobe=True))
+            except EstouroDeTempo:
+                self.avisar_progresso("o PNCP não deu conta deste dia do PCA; "
+                                      "buscando os planos em outra rota…")
+            try:
+                return self._planos_do_dia(params)
+            except PncpErro as e:
+                _log.info("PCA de %s, dia %s: a rota de reserva não serviu (%s)",
+                          params.get("cnpj"), params.get("dataInicio"), e)
+        return list(self.paginar(url_base, caminho, params, tamanho_pagina))
+
+    def _planos_do_dia(self, params):
+        """Os planos do PCA atualizados num dia, pela API de Integração, no
+        formato da lista. Nenhum plano é erro, não «dia vazio»: a lista
+        demorou, e esta rota não tem total que prove a ausência."""
+        try:
+            dia = datetime.strptime(params["dataInicio"], "%Y%m%d").date()
+            planos = [p for ano in range(DATA_INICIO_PCA.year, dia.year + 3)
+                      for p in self._planos_do_ano(params["cnpj"], ano)
+                      if p["dataAtualizacaoGlobalPCA"][:10] == dia.isoformat()]
+            if not planos:
+                raise PncpErro("nenhum plano com atualização nesse dia")
+            _log.info("PCA de %s, dia %s: %d plano(s) pela rota de reserva",
+                      params["cnpj"], dia, len(planos))
+            return [_lista.plano_da_reserva(
+                p, [] if p["quantidade"] == 0 else
+                self._itens_do_plano(p["numeroControlePNCP"], p["quantidade"]))
+                for p in planos]
+        except (TypeError, AttributeError, ValueError, LookupError) as e:
+            raise PncpErro(f"plano do PCA em formato inesperado: {e!r}") from e
+
+    def _planos_do_ano(self, cnpj, ano):
+        """Todos os planos de um ano, sem os itens. Lê até o portal dizer que
+        acabou, com o 404: página curta não prova o fim (ele pode limitar o
+        tamanho), nem página vazia (pode ser falha)."""
+        planos = {}
+        for pagina in itertools.count(1):
+            try:
+                lote = self.get(self._base_pncp,
+                                f"/v1/orgaos/{cnpj}/pca/{ano}/consolidado/unidades",
+                                {"pagina": pagina, "tamanhoPagina": 500},
+                                tentativas=2, modo_404="erro")
+            except ItensIndisponiveis as e:
+                if not any(m in _corpo(e.__cause__) for m in _SEM_PLANO):
+                    raise
+                break
+            if hasattr(self._ctx, "paginas"):
+                self._ctx.paginas += 1
+            novos = {p["numeroControlePNCP"]: p for p in lote or []}
+            # plano repetido entre páginas é sinal de outro pulado
+            if not novos or len(novos) != len(lote) or novos.keys() & planos.keys():
+                raise PncpErro(f"lista de planos de {ano}: página {pagina} vazia ou repetida")
+            planos.update(novos)
+        return planos.values()
+
     def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
         """Uma consulta paginada inteira, medida: (registros, erro|None,
         medida). A medida (páginas, tentativas, duração) vem do contexto
@@ -635,8 +712,8 @@ class Cliente:
         self._ctx.rotulo, self._ctx.tentativas, self._ctx.paginas = rotulo, 0, 0
         inicio = time.monotonic()
         try:
-            lote, erro = list(self.paginar(url_base, caminho, params,
-                                           tamanho_pagina)), None
+            lote, erro = self._ler_consulta(url_base, caminho, params,
+                                            tamanho_pagina), None
         except PncpErro as e:
             lote, erro = [], e
         finally:

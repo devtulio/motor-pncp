@@ -135,6 +135,26 @@ def _com_os_nomes_da_lista(item, modelo):
     return {c: item[_NOMES.get(c, c)] for c in modelo}
 
 
+# o registro de plano da lista, montado com a rota de reserva
+_CABECALHO = {"idPcaPncp": "numeroControlePNCP", "anoPca": "anoPca",
+              "orgaoEntidadeCnpj": "cnpj", "orgaoEntidadeRazaoSocial": "razaoSocial",
+              "codigoUnidade": "codigoUnidade", "nomeUnidade": "nomeUnidade",
+              "dataPublicacaoPNCP": "dataPublicacaoPncp",
+              "dataAtualizacaoGlobalPCA": "dataAtualizacaoGlobalPCA"}
+_CAMPOS_DO_ITEM = (
+    "numeroItem", "descricaoItem", "categoriaItemPcaNome", "classificacaoCatalogoId",
+    "nomeClassificacaoCatalogo", "classificacaoSuperiorCodigo",
+    "classificacaoSuperiorNome", "pdmCodigo", "pdmDescricao", "codigoItem",
+    "grupoContratacaoCodigo", "grupoContratacaoNome", "unidadeRequisitante",
+    "unidadeFornecimento", "quantidadeEstimada", "valorUnitario", "valorTotal",
+    "valorOrcamentoExercicio", "dataDesejada", "dataInclusao", "dataAtualizacao")
+
+
+def plano_da_reserva(plano, itens):
+    return {**{c: plano[o] for c, o in _CABECALHO.items()},
+            "itens": [_com_os_nomes_da_lista(i, _CAMPOS_DO_ITEM) for i in itens]}
+
+
 def ler(buscar, campo_da_ordem, ao_reler, buscar_plano):
     """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?).
     Releitura vazia de uma lista que tinha registros não é completa."""

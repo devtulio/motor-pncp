@@ -2,6 +2,16 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Added
+- `pca`: quando um único dia estoura o tempo do servidor, os planos atualizados
+  nesse dia são buscados na API de Integração (lista de planos do órgão e itens
+  de cada um, com a quantidade conferida) e entregues no mesmo formato. Até a
+  1.18.0 o dia ficava em `consultas_falhas`. Medido em 23/12/2026: um dia que falhou
+  em 11 tentativas veio inteiro em 48 s (5 planos, 1.981 itens). Se a outra rota não servir,
+  seguem as tentativas e o erro de antes, com alguns pedidos a mais. `Config(dividir_janelas=False)` desliga.
+
 ## [1.18.0] — 2026-12-23
 
 Publicada sem o teste contra o portal real que costuma preceder cada versão:

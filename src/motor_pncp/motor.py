@@ -514,7 +514,8 @@ class Motor:
 
         Plano grande vem do portal em vários registros. Quando a rota repete
         itens entre as páginas e omite outros, o plano sai num registro só,
-        com os itens completos, buscados na API de Integração.
+        com os itens completos, buscados na API de Integração. É também de lá que
+        vêm os planos de um dia único que estoura o tempo do servidor.
 
         Este endpoint usa `dataInicio`/`dataFim` — os demais usam
         `dataInicial`/`dataFinal` (verificado contra a API real,

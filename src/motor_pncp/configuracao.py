@@ -126,7 +126,8 @@ class Config:
     `corte_lento_s`, ou prazo de leitura esgotado) NÃO é repetida: o
     `Motor` a divide ao meio e consulta cada metade, até 1 dia. Medido em
     17/12/2026: o 500 vem do corte de ~51 s do servidor, e repetir a mesma
-    janela só gasta outros ~51 s. `False` volta ao comportamento anterior
+    janela só gasta outros ~51 s. No PCA, o dia único que estoura é buscado
+    na API de Integração. `False` volta ao comportamento anterior
     (repetir a janela inteira)."""
 
     corte_lento_s: float = 45

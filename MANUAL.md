@@ -193,6 +193,32 @@ uma vez.
 Conferido no portal com a 1.17.3 em 22/12/2026, em quatro órgãos (11.861, 28.280,
 20.211 e 13.598 itens): cada plano com a quantidade do portal, sem repetidos.
 
+#### Dia que o portal não consegue responder
+
+Desde a 1.19.0. Um único dia que estoura o tempo do servidor não tem o que
+dividir. No 1º estouro, o motor troca de rota (`api/pncp`):
+
+1. lista os planos do órgão em `/v1/orgaos/{cnpj}/pca/{ano}/consolidado/unidades`,
+   de 2021 até dois anos depois do dia pedido;
+2. fica com os que têm `dataAtualizacaoGlobalPCA` nesse dia;
+3. busca os itens de cada um e confere a quantidade anunciada.
+
+Cada plano sai num registro só, com os campos de sempre. A reserva **não vale**, e
+a consulta segue com as tentativas e o erro de antes (`EstouroDeTempo`), se um ano
+não responder ou trouxer página vazia ou repetida, se faltar campo, se a
+quantidade não bater ou se **nenhum** plano for do dia: esta
+rota não tem um total que prove a ausência. Nesse caso o dia custa mais: a
+tentativa perdida e, em geral, menos de 20 pedidos a mais.
+
+Medido em 23/12/2026: numa secretaria com 14 planos por ano, um dia com 5 planos e
+1.981 itens falhou em 11 tentativas na rota normal, inclusive com página de 10; pela
+reserva veio em 48 s, 30 deles à espera do 1º estouro. Em outro órgão, num dia em
+que as duas rotas responderam (134 itens), o resultado foi idêntico.
+
+A lista de planos diz «sem plano» com HTTP 404 e duas mensagens: «Nenhum Plano de
+Contratações Anual cadastrado para o ano informado» e «CNPJ do Órgão/Entidade
+inválido» (também para a página além do fim). Qualquer outro 404 é falha.
+
 ### `consultar_orgao(cnpj) -> Orgao | None`
 
 Registro do CNPJ no PNCP — `None` se o CNPJ não existe no portal.
@@ -305,7 +331,7 @@ medidos contra o PNCP real como default.
 | `falhas_consecutivas_limite` | `5` | Falhas seguidas a partir das quais o disjuntor passa a olhar o tempo sem sucesso. |
 | `sem_sucesso_limite` | `600` (s) | Combinado com o limite acima, quando o disjuntor desiste da fase (falha lenta). Lista que não fecha (`ListaIncompleta`, desde 1.18.0) não conta como falha nem como sucesso: sozinha não para a fase, e também não impede que as outras falhas a parem. Não conta a espera da manutenção do PNCP (4h–5h; desde 1.13.1). |
 | `falhas_seguidas_teto` | `40` | Teto absoluto: desiste mesmo com o relógio aberto. Cobre a falha barata (escada curta durante storm), em que só o tempo deixaria mastigar a fila inteira. |
-| `dividir_janelas` | `True` | Desde 1.14.0. Nas rotas `/atualizacao` por CNPJ (`contratos`, `atas`, `pca`), uma janela que **estoura o tempo do servidor** (HTTP 500 depois de `corte_lento_s`, ou prazo de leitura esgotado) não é repetida: o motor a divide ao meio e consulta cada metade, até 1 dia. A janela de 1 dia, que não se divide, segue a escada normal de prazos. Ver [Janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor). `False` volta a repetir a janela inteira. |
+| `dividir_janelas` | `True` | Desde 1.14.0. Nas rotas `/atualizacao` por CNPJ (`contratos`, `atas`, `pca`), uma janela que **estoura o tempo do servidor** (HTTP 500 depois de `corte_lento_s`, ou prazo de leitura esgotado) não é repetida: o motor a divide ao meio e consulta cada metade, até 1 dia. A janela de 1 dia, que não se divide, segue a escada normal de prazos; no PCA, antes dela, vem a [rota de reserva](#dia-que-o-portal-não-consegue-responder). Ver [Janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor). `False` volta a repetir a janela inteira. |
 | `corte_lento_s` | `45` (s) | Desde 1.14.0. Um HTTP 500 que demora pelo menos isto, numa rota dividida por `dividir_janelas`, é estouro de tempo do servidor (os 12 medidos em 17/12/2026 ficaram entre 50,4 e 53,1 s). Um 500 mais rápido segue como falha transitória e é repetido. |
 | `repescagem_pausa` | `45` (s) | Espera antes de repetir, uma única vez, as consultas que falharam numa fase em lote. Só corre quando houve falha. |
 | `janela_operacional` | `300` (s) | Avisos de retry da mesma causa ficam agrupados dentro desta janela. |
@@ -327,7 +353,8 @@ mantém 3 s para o host inteiro e **não** separa o ritmo por rota.
 
 **Medido em 17/12/2026:** `/v1/contratos/atualizacao` com `cnpjOrgao` respondeu
 HTTP 500 em 50,4–53,1 s (12 de 12) para janelas de 30 dias ou mais na época
-recente, e uma janela de 7 dias chegou a 21 s; atas e PCA, sem problema.
+recente, e uma janela de 7 dias chegou a 21 s; atas e PCA, sem problema (em 23/12/2026 o
+PCA de um órgão grande estourou até em 1 dia).
 Tratamento: [janela que estoura o tempo do servidor](#janela-que-estoura-o-tempo-do-servidor).
 
 O PNCP não recomenda horário nem frequência única para coleta volumosa,
@@ -724,7 +751,8 @@ isso, nessas três rotas o motor não repete esse caso:
    consulta dividida vem com `dividida=True` e `erro=None`) e **conta no
    disjuntor**: com o portal travado a fase desiste cedo em vez de consultar
    a árvore inteira de janelas;
-4. uma janela de **1 dia** não se divide: segue a escada normal de tentativas
+4. uma janela de **1 dia** não se divide (no PCA o motor tenta antes a
+   [rota de reserva](#dia-que-o-portal-não-consegue-responder)): segue a escada normal de tentativas
    e prazos e, se ainda estoura, sai como `EstouroDeTempo` (desde 1.14.1;
    na 1.14.0 saía `PncpErro` genérico; a classe descreve a última tentativa) e é falha da consulta (repescagem,
    `consultas_falhas`, `refazer`; o `refazer` também divide as janelas
