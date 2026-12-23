@@ -47,7 +47,7 @@
     },
     {
       "id": "estouro_lane",
-      "label": "Estouro de tempo · rotas /atualizacao",
+      "label": "Estouro de tempo · só contratos, atas e pca",
       "variant": "exception"
     }
   ],
@@ -254,7 +254,7 @@
       "id": "e-estouro",
       "from": "classifica",
       "to": "estouro",
-      "label": "500 lento · /atualizacao",
+      "label": "500 lento",
       "role": "error",
       "variant": "security"
     }

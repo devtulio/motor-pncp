@@ -93,7 +93,7 @@
       "col": 2,
       "type": "backend",
       "label": "1ª passada",
-      "sublabel": "Cliente.baixar",
+      "sublabel": "baixa, confere, relê",
       "width": 140
     },
     {
@@ -258,8 +258,9 @@
     },
     {
       "dot": "emerald",
-      "title": "Regra da marca d'água",
+      "title": "Lista e marca d'água",
       "items": [
+        "Lista que mudou é relida; se faltar registro, a consulta falha",
         "O que já foi gerado antes do erro já foi gravado",
         "A marca só avança quando uma passada termina sem erro"
       ]
