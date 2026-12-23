@@ -770,8 +770,12 @@ durante a mesma leitura, ou em que uma página venha atrasada em relação às
 outras.
 
 Medido em 22/12/2026: com a lista parada, total = distintos em contratações,
-contratos e atas, também com registros de mesma data no corte da página; perda por lista que muda não foi observada no portal, o
-defeito e a correção foram provados em simulação. No portal real, a leitura ao contrário forçada trouxe os mesmos
+contratos e atas, também com registros de mesma data no corte da página. A perda foi
+observada uma vez no portal, no mesmo dia, numa leitura crua dessa UF grande: o
+portal respondeu três páginas de uma versão da lista e as vizinhas de outra, um
+registro veio repetido e outro faltou (1.099 distintos de 1.100). As páginas das
+duas versões anunciavam o mesmo total; o que denuncia é a contagem dos
+distintos. No portal real, a leitura ao contrário forçada trouxe os mesmos
 registros da normal (863 e 453 contratações de uma UF, 116 de um órgão, 362
 contratos).
 
