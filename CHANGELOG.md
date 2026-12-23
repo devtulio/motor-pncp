@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.19.0] — 2026-12-23
 
 ### Added
 - `pca`: quando um único dia estoura o tempo do servidor, os planos atualizados
@@ -11,6 +11,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
   1.18.0 o dia ficava em `consultas_falhas`. Medido em 23/12/2026: um dia que falhou
   em 11 tentativas veio inteiro em 48 s (5 planos, 1.981 itens). Se a outra rota não servir,
   seguem as tentativas e o erro de antes, com alguns pedidos a mais. `Config(dividir_janelas=False)` desliga.
+
+### Changed
+- `consulta_fim`: `paginas` conta também as da rota de reserva do PCA.
 
 ## [1.18.0] — 2026-12-23
 
