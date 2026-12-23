@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [1.17.4] — 2026-12-22
+## [1.17.4] — 2026-12-23
 
 ### Fixed
 - Contratações e contratos em lote: na releitura da última página para a
