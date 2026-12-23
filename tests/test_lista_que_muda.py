@@ -296,3 +296,16 @@ def test_quem_muda_durante_a_releitura_ao_contrario(monkeypatch, acao, pedido):
     lidos = controles(ler(monkeypatch, portal))
     assert set(lidos) >= {str(i) for i in range(8)} - portal.sairam
     assert len(portal.pedidas) > 4
+
+
+def test_releitura_que_desistiu_nao_vira_completa_pela_contagem(monkeypatch):
+    """Quem chegou ao teto de pedidos desistiu: a conta fechar não desfaz isso."""
+    from motor_pncp import _lista
+
+    acervo = _lista.Acervo()
+    acervo.guardar(_lista.Pagina([Portal.novo(i, i) for i in range(4)], 0, 4))
+    monkeypatch.setattr(_lista, "_ao_contrario", lambda *a: (acervo, False))
+    paginas = {1: _lista.Pagina([Portal.novo(0, 0), Portal.novo(1, 1)], 1, 3),
+               2: _lista.Pagina([Portal.novo(1, 1)], 0, 4)}  # o total sobe de 3 para 4
+    _, completa = _lista.ler(paginas.__getitem__, "dataAtualizacaoGlobal", lambda: None, None)
+    assert acervo.completo() and not completa
