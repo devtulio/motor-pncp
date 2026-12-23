@@ -735,6 +735,14 @@ O 500 **rápido** (menos de `corte_lento_s`) e as demais rotas seguem como
 antes. Custo: cada estouro gasta uma tentativa de ~30–51 s antes de dividir;
 `dividir_janelas=False` desliga tudo isso.
 
+**Contratações não são divididas, de propósito.** Medido em 23/12/2026, de
+manhã, em `/v1/contratacoes/atualizacao` (modalidade 6, duas cidades): 20 dias
+de dezembro responderam; 20 dias de janeiro, de maio e de setembro falharam
+perto de 60 s, e dividir ao meio não resolveu (até 1 dia de janeiro falhou).
+Não é permanente: em 22/12 o período longo de uma das cidades foi lido por
+inteiro. A consulta sai em `consultas_falhas`; o que resta é `refazer` em outro
+horário.
+
 ### Lista que muda durante a leitura
 
 As listas em lote (contratações, contratos, atas, PCA) vêm em páginas, e o
