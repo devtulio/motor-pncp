@@ -47,6 +47,7 @@ class Acervo:
 
     def __init__(self):
         self._por_chave, self._unidades, self.total = {}, set(), None
+        self.maior = 0  # maior total visto nesta leitura
         self.linhas = collections.Counter()  # plano do PCA -> itens, com repetidos
         self._sem_itens = set()  # planos do PCA que vieram vazios
         self.parada = False  # lida até o fim sem o total cair
@@ -58,6 +59,7 @@ class Acervo:
     def guardar(self, pagina):
         if pagina.total is not None:
             self.total = pagina.total
+            self.maior = max(self.maior, pagina.total)
         for r in pagina.registros:
             chave, unidades = _identificar(r)
             self._unidades.update(unidades)
@@ -136,6 +138,15 @@ def _com_os_nomes_da_lista(item, modelo):
 def ler(buscar, campo_da_ordem, ao_reler, buscar_plano):
     """`buscar(numero) -> Pagina`. Devolve (acervo, está completa?).
     Releitura vazia de uma lista que tinha registros não é completa."""
+    totais = []
+
+    def anotar(numero, _buscar=buscar):
+        pagina = _buscar(numero)
+        if pagina.total is not None:
+            totais.append(pagina.total)
+        return pagina
+
+    buscar = anotar
     acervo, completa, ultima = _em_ordem(buscar)
     for releituras in range(RELEITURAS + 1):
         if releituras:
@@ -158,6 +169,12 @@ def ler(buscar, campo_da_ordem, ao_reler, buscar_plano):
             invertida = campo_da_ordem and _ao_contrario(buscar, campo_da_ordem, ultima)
             if invertida:
                 acervo, completa = invertida
+                # Total que só cai é registro saindo: vale o último. Se também
+                # subiu, as páginas podem ser de versões diferentes da lista, e
+                # o total da mais velha aceitaria registro faltando: vale o maior.
+                if any(a < b for a, b in zip(totais, totais[1:])):
+                    acervo.total = acervo.maior
+                    completa = completa and acervo.completo()
                 return acervo, completa and bool(acervo.registros)
     return acervo, False
 

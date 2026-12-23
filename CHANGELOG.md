@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Não publicado]
+
+### Fixed
+- Contratações e contratos em lote: na releitura da última página para a
+  primeira, a lista era conferida contra o último `totalRegistros` recebido. Se
+  o portal misturasse versões da lista (visto em 22/12/2026: 1.100 numa página e
+  1.070 nas outras) e a última resposta viesse da mais velha, a lista passava por
+  completa com registro faltando. Agora, se o total subiu em algum momento da
+  consulta, vale o maior total da releitura; se só caiu (registros saindo da
+  janela), segue valendo o último. Reproduzido com páginas reais e uma resposta
+  final montada; não observado no portal. Atas e PCA não usavam essa releitura.
+  Efeito para quem usa: uma lista em que entram e saem registros durante a mesma
+  leitura pode falhar com `PncpErro` e ir para `consultas_falhas`.
+
 ## [1.17.3] — 2026-12-22
 
 ### Fixed

@@ -97,7 +97,9 @@ HOJE, FECHADA = ["fim", "entra"], ["sai"]  # numa janela que inclui hoje, ou já
 def test_lista_grande_que_nao_para_de_mudar(monkeypatch, acoes, chance, rajada):
     """Nunca perde calada, e termina até mudando a cada pedido. Inclui
     quem muda duas vezes na mesma leitura e várias mudanças entre dois
-    pedidos (uma espera de 429 no meio basta)."""
+    pedidos (uma espera de 429 no meio basta). Só falha, e à vista, quando
+    entram E saem registros: aí o total não diz qual versão da lista veio."""
+    falhas = 0
     for semente in range(100):
         rng = random.Random(semente)
 
@@ -112,8 +114,13 @@ def test_lista_grande_que_nao_para_de_mudar(monkeypatch, acoes, chance, rajada):
                     (p.atualizar if acao == "fim" else p.sair)(rng.randrange(len(p.lista)))
 
         portal = Portal(400, 10, mudar)
-        lidos = set(controles(ler(monkeypatch, portal)))
-        assert not {str(i) for i in range(400)} - portal.sairam - lidos, semente
+        try:
+            lidos = set(controles(ler(monkeypatch, portal)))
+        except PncpErro:
+            falhas += 1
+        else:
+            assert not {str(i) for i in range(400)} - portal.sairam - lidos, semente
+    assert falhas < 50 if acoes == HOJE + FECHADA else not falhas
 
 
 def test_fora_da_ordem_esperada_nunca_perde_em_silencio(monkeypatch):
@@ -232,3 +239,59 @@ def test_lista_que_faltou_registro_fica_para_refazer(monkeypatch):
     with pytest.raises(PncpErro) as e:
         list(Motor(config=Config(repescagem_pausa=0)).atas("1", dia, dia))
     assert len(e.value.consultas_falhas) == 1
+
+
+def servir(monkeypatch, paginas):
+    """Páginas prontas: `paginas(numero, vez) -> (total, números)`."""
+    vezes = {}
+
+    def get(self, base, caminho, params, **k):
+        n = params["pagina"]
+        vezes[n] = vezes.get(n, 0) + 1
+        total, numeros = paginas(n, vezes[n])
+        return {"data": [Portal.novo(i, i) for i in numeros],
+                "totalRegistros": total, "paginasRestantes": 4 - n}
+
+    monkeypatch.setattr(Cliente, "get", get)
+    return lambda: list(Cliente(Adaptativo()).paginar("https://x", CONTRATACOES, {}, 2))
+
+
+def test_paginas_de_versoes_diferentes_da_lista_nao_passam_por_completas(monkeypatch):
+    """Forma vista no portal em 22/12/2026: a última página anuncia um total
+    maior que as outras, um registro (3) vem repetido e outro (4) não vem. Se a
+    volta ao fim cai na versão velha, o último total (7) não prova nada."""
+    velha = {1: [0, 1], 2: [2, 3], 3: [3, 5], 4: [6]}
+    ler_sp = servir(monkeypatch, lambda n, vez: (8, [6, 7]) if n == 4 and vez < 3
+                    else (7, velha[n]))
+    with pytest.raises(PncpErro, match="7 de 8"):
+        ler_sp()
+
+
+def test_empate_de_data_no_corte_da_pagina(monkeypatch):
+    """Empate por si só não atrapalha; se o portal o desempatar diferente a
+    cada página (um repete, outro some), é falha."""
+    portal = Portal(8, 2)
+    for i in (3, 4):  # fim da página 2 e começo da 3
+        portal.lista[i]["dataAtualizacaoGlobal"] = "000003"
+    assert controles(ler(monkeypatch, portal)) == [str(i) for i in range(8)]
+    assert portal.pedidas == [1, 2, 3, 4]
+
+    troca = {1: [0, 1], 2: [2, 3], 3: [3, 5], 4: [6, 7]}
+    with pytest.raises(PncpErro, match="7 de 8"):
+        servir(monkeypatch, lambda n, vez: (8, troca[n]))()
+
+
+@pytest.mark.parametrize("pedido", range(4, 9))
+@pytest.mark.parametrize("acao", [lambda p: p.atualizar(1), lambda p: p.sair(1)],
+                         ids=["vai para o fim", "sai da lista"])
+def test_quem_muda_durante_a_releitura_ao_contrario(monkeypatch, acao, pedido):
+    """Uma mudança leva à releitura, outra acontece dentro dela."""
+    def mudar(p, i):
+        if i == 1:
+            p.atualizar(0)
+        elif i == pedido:
+            acao(p)
+    portal = Portal(8, 2, mudar)
+    lidos = controles(ler(monkeypatch, portal))
+    assert set(lidos) >= {str(i) for i in range(8)} - portal.sairam
+    assert len(portal.pedidas) > 4

@@ -760,15 +760,24 @@ registro sai uma vez, na versão mais nova que foi lida (no PCA um plano vem
 repartido, e um pedaço que mudou no meio pode sair nas duas versões). A ordem
 dos registros não é garantida.
 
+Na leitura ao contrário o total pode cair (registros saindo da janela), e vale
+o último recebido. Mas se ele também **subiu** em algum momento da consulta, as
+páginas podem ter vindo de versões diferentes da lista, e vale o maior total
+dessa releitura. Foi visto no portal em 22/12/2026, numa UF grande: uma página
+anunciou 1.100 registros e as outras 1.070, com um repetido e um faltando. Por
+isso, uma lista em que entram e saem registros durante a mesma leitura pode
+falhar mesmo sem perda.
+
 Medido em 22/12/2026: com a lista parada, total = distintos em contratações,
-contratos e atas; perda por lista que muda não foi observada no portal, o
+contratos e atas, também com registros de mesma data no corte da página; perda por lista que muda não foi observada no portal, o
 defeito e a correção foram provados em simulação. No portal real, a leitura ao contrário forçada trouxe os mesmos
 registros da normal (863 e 453 contratações de uma UF, 116 de um órgão, 362
 contratos).
 
-Dois limites. A exclusão de um registro e a entrada de outro **entre dois
+Três limites. Se todas as páginas de uma leitura vierem da mesma versão velha,
+ela fecha, e o que entrou depois fica para a coleta seguinte. A exclusão de um registro e a entrada de outro **entre dois
 pedidos seguidos** (o intervalo inclui esperas de 429 e novas tentativas) não
-mudam o total e podem passar na leitura na ordem normal. E, se o portal
+mudam o total e podem passar sem aviso. E, se o portal
 anunciar para sempre um total maior do que entrega numa lista parada, a
 consulta falha sempre: é de propósito, porque não dá para distinguir isso de
 registro perdido.
