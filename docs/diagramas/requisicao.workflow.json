@@ -284,7 +284,8 @@
       "title": "Falha ≠ ausência",
       "items": [
         "422 retenta no máximo 2 vezes",
-        "Sob storm a escada cai para tentativas_curtas"
+        "Sob storm a escada cai para tentativas_curtas",
+        "1 dia de pca que estoura: antes de repetir, busca os planos na API de Integração"
       ]
     }
   ]
