@@ -2,7 +2,10 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.18.0] — 2026-12-23
+
+Publicada sem o teste contra o portal real que costuma preceder cada versão:
+conferida por testes automáticos e simulação.
 
 ### Added
 - `ListaIncompleta`, subclasse de `PncpErro`: o portal respondeu, mas a lista não
