@@ -98,7 +98,8 @@ def test_lista_grande_que_nao_para_de_mudar(monkeypatch, acoes, chance, rajada):
     """Nunca perde calada, e termina até mudando a cada pedido. Inclui
     quem muda duas vezes na mesma leitura e várias mudanças entre dois
     pedidos (uma espera de 429 no meio basta). Sem páginas atrasadas, só
-    falha, e à vista, quando entram E saem registros: aí o total não diz qual versão da lista veio."""
+    falha, e à vista, quando entram E saem registros: aí o total não diz
+    qual versão da lista veio."""
     falhas = 0
     for semente in range(100):
         rng = random.Random(semente)
