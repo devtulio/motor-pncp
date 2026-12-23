@@ -205,10 +205,11 @@ dividir. No 1º estouro, o motor troca de rota (`api/pncp`):
 
 Cada plano sai num registro só, com os campos de sempre. A reserva **não vale**, e
 a consulta segue com as tentativas e o erro de antes (`EstouroDeTempo`), se um ano
-não responder ou trouxer página vazia ou repetida, se faltar campo, se a
+não responder ou trouxer página vazia ou repetida, se faltar campo ou a data do
+plano for ilegível, se a
 quantidade não bater ou se **nenhum** plano for do dia: esta
 rota não tem um total que prove a ausência. Nesse caso o dia custa mais: a
-tentativa perdida e, em geral, menos de 20 pedidos a mais.
+tentativa perdida e, em geral, menos de 40 pedidos a mais.
 
 Medido em 23/12/2026: numa secretaria com 14 planos por ano, um dia com 5 planos e
 1.981 itens falhou em 11 tentativas na rota normal, inclusive com página de 10; pela
@@ -219,7 +220,11 @@ para comparar, porque a rota normal estourou em todos.
 
 A lista de planos diz «sem plano» com HTTP 404 e duas mensagens: «Nenhum Plano de
 Contratações Anual cadastrado para o ano informado» e «CNPJ do Órgão/Entidade
-inválido» (também para a página além do fim). Qualquer outro 404 é falha.
+inválido» (também para a página além do fim). Qualquer outro 404 é falha. Desde a
+1.19.1, cada «sem plano» é perguntado de novo depois do último ano (8 pedidos a mais,
+em geral), e a reserva só vale se todos se confirmarem. **Limite conhecido:** um
+engano do portal que dure mais que esse intervalo, de alguns segundos, ainda
+esconderia os planos daquele ano; nunca observado.
 
 ### `consultar_orgao(cnpj) -> Orgao | None`
 

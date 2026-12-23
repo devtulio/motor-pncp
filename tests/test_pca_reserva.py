@@ -1,6 +1,7 @@
 """Dia único do PCA que estoura o tempo: os planos vêm da API de Integração
 (medido em 23/12/2026: 11 tentativas falhas na lista; a outra rota, em segundos)."""
 import io
+import itertools
 import json
 import re
 import urllib.error
@@ -169,6 +170,36 @@ def test_segunda_pagina_que_nao_prova_a_lista_inteira(portal, segunda):
 
     portal.erro_do_ano = (2026, ano)
     falha_como_antes(portal)
+
+
+def sem_plano():
+    return http(404, SEM_PLANO)
+
+
+def tres(numeros):
+    return lambda: [plano(n, 1, ano=2026) for n in numeros]
+
+
+@pytest.mark.parametrize("respostas", [
+    [sem_plano, tres([1])], [sem_plano, lambda: []], [sem_plano, lambda: http(404)],
+    [sem_plano, lambda: http(503), lambda: http(503)], [tres([1]), sem_plano, tres([2])]],
+    ids=["planos", "vazia", "404 sem a mensagem", "503", "fim falso das páginas"])
+def test_404_que_nao_se_confirma_invalida_a_reserva(portal, respostas):
+    """404 «sem plano» por engano num ano: os de outro ano sairiam como todos."""
+    portal.planos = [plano(1, 1), plano(2, 1), plano(1, 1, ano=2027)]
+    fila = itertools.cycle(respostas)
+    portal.erro_do_ano = (2026, lambda: next(fila)())
+    falha_como_antes(portal)
+
+
+def test_o_fim_de_cada_ano_se_confirma_depois_de_todos_e_antes_dos_itens(portal):
+    portal.limite = 1
+    coletar()
+    rotas = [re.search(r"/pca/(\d+)/(.*)[?]pagina=(\d+)", u) for u in portal.pedidos[1:]]
+    fins = [(str(a), "4" if a == 2026 else "1") for a in range(2021, 2029)]
+    listas = [(m[1], m[3]) for m in rotas if "consolidado" in m[2]]
+    assert listas[-8:] == fins and all(listas.count(f) == 2 for f in fins)
+    assert [m[2] for m in rotas][-1] == "1/itens" and len(rotas) == 11 + 8 + 1
 
 
 def test_lista_de_planos_que_repete_a_pagina_tem_fim(portal):

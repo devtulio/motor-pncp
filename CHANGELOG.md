@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 ## [Não publicado]
 
 ### Fixed
+- `pca`, rota de reserva: o «não há plano» de cada ano valia na primeira resposta;
+  vindo por engano num ano só, os planos dele faltariam sem aviso. Agora é
+  perguntado de novo no fim (8 pedidos a mais, em geral) e, se não se confirmar, a
+  reserva não vale. Reproduzido em teste; não observado no portal.
 - `pca`, rota de reserva: um plano com data de atualização fora do formato era
   ignorado sem aviso; agora invalida a reserva, e a consulta segue como antes. Não
   observado no portal.

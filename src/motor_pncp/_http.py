@@ -73,6 +73,7 @@ ROTAS_DIVISIVEIS = ("/v1/contratos/atualizacao", "/v1/atas/atualizacao", ROTA_PC
 # que este órgão não tem (e que a página passou do fim), medidos em 23/12/2026;
 # outro 404 é falha
 _SEM_PLANO = ("Nenhum Plano de Contratações Anual cadastrado", "Entidade inválido")
+_ACABOU = object()
 
 
 def dias_alem_do_fim(chave_fim):
@@ -667,13 +668,19 @@ class Cliente:
         demorou, e esta rota não tem total que prove a ausência."""
         try:
             dia = datetime.strptime(params["dataInicio"], "%Y%m%d").date()
+            cnpj, fins = params["cnpj"], []
             planos = [p for ano in range(DATA_INICIO_PCA.year, dia.year + 3)
-                      for p in self._planos_do_ano(params["cnpj"], ano)
+                      for p in self._planos_do_ano(cnpj, ano, fins)
                       if date.fromisoformat(p["dataAtualizacaoGlobalPCA"][:10]) == dia]
             if not planos:
                 raise PncpErro("nenhum plano com atualização nesse dia")
+            # um 404 por engano esconderia os planos daquele ano: cada um é
+            # perguntado de novo, no fim, para não pegar o mesmo engano
+            for ano, pagina in fins:
+                if self._pagina_de_planos(cnpj, ano, pagina) is not _ACABOU:
+                    raise PncpErro(f"lista de planos de {ano}: o fim não se confirmou")
             _log.info("PCA de %s, dia %s: %d plano(s) pela rota de reserva",
-                      params["cnpj"], dia, len(planos))
+                      cnpj, dia, len(planos))
             return [_lista.plano_da_reserva(
                 p, [] if p["quantidade"] == 0 else
                 self._itens_do_plano(p["numeroControlePNCP"], p["quantidade"]))
@@ -681,29 +688,36 @@ class Cliente:
         except (TypeError, AttributeError, ValueError, LookupError) as e:
             raise PncpErro(f"plano do PCA em formato inesperado: {e!r}") from e
 
-    def _planos_do_ano(self, cnpj, ano):
+    def _pagina_de_planos(self, cnpj, ano, pagina):
+        """Uma página da lista de planos, ou `_ACABOU`."""
+        try:
+            lote = self.get(self._base_pncp,
+                            f"/v1/orgaos/{cnpj}/pca/{ano}/consolidado/unidades",
+                            {"pagina": pagina, "tamanhoPagina": 500},
+                            tentativas=2, modo_404="erro")
+        except ItensIndisponiveis as e:
+            if any(m in _corpo(e.__cause__) for m in _SEM_PLANO):
+                return _ACABOU
+            raise
+        if hasattr(self._ctx, "paginas"):
+            self._ctx.paginas += 1
+        return lote
+
+    def _planos_do_ano(self, cnpj, ano, fins):
         """Todos os planos de um ano, sem os itens. Lê até o portal dizer que
         acabou, com o 404: página curta não prova o fim (ele pode limitar o
-        tamanho), nem página vazia (pode ser falha)."""
+        tamanho), nem página vazia (pode ser falha). O fim vai para `fins`."""
         planos = {}
         for pagina in itertools.count(1):
-            try:
-                lote = self.get(self._base_pncp,
-                                f"/v1/orgaos/{cnpj}/pca/{ano}/consolidado/unidades",
-                                {"pagina": pagina, "tamanhoPagina": 500},
-                                tentativas=2, modo_404="erro")
-            except ItensIndisponiveis as e:
-                if not any(m in _corpo(e.__cause__) for m in _SEM_PLANO):
-                    raise
-                break
-            if hasattr(self._ctx, "paginas"):
-                self._ctx.paginas += 1
+            lote = self._pagina_de_planos(cnpj, ano, pagina)
+            if lote is _ACABOU:
+                fins.append((ano, pagina))
+                return planos.values()
             novos = {p["numeroControlePNCP"]: p for p in lote or []}
             # plano repetido entre páginas é sinal de outro pulado
             if not novos or len(novos) != len(lote) or novos.keys() & planos.keys():
                 raise PncpErro(f"lista de planos de {ano}: página {pagina} vazia ou repetida")
             planos.update(novos)
-        return planos.values()
 
     def _consulta(self, rotulo, url_base, caminho, params, tamanho_pagina):
         """Uma consulta paginada inteira, medida: (registros, erro|None,
