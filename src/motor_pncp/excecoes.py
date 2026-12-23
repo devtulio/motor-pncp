@@ -40,9 +40,9 @@ class ListaIncompleta(PncpErro):
     """O portal respondeu, mas a lista não fecha com o total que ele anuncia.
 
     Mudou durante a leitura e a releitura também não bastou, ou o portal
-    não entregou tudo (no PCA, também quando os itens de um plano não
-    batem). Vira falha da consulta (repescagem, `consultas_falhas`), sem
-    contar no disjuntor: não é portal fora do ar. O erro final da fase é
+    não entregou tudo (página vazia no meio da lista; no PCA, também quando os itens de um plano não
+    batem). Vira falha da consulta (repescagem, `consultas_falhas`), mas o
+    disjuntor a ignora: não é portal fora do ar, nem consulta concluída. O erro final da fase é
     `ListaIncompleta` se só sobraram falhas desse tipo.
     """
 

@@ -549,7 +549,7 @@ class Cliente:
         portal engasgado no meio da listagem. Devolver o que já veio
         gravaria a janela como completa e a marca d'água engoliria o resto
         pra sempre (incidente real em produção); por isso levanta
-        `PncpErro`; se, relida, a lista seguir incompleta, `ListaIncompleta`.
+        `ListaIncompleta`, como quando, relida, a lista segue incompleta.
         """
         def buscar(pagina):
             dados = self.get(url_base, caminho,
@@ -562,7 +562,7 @@ class Cliente:
                 return _lista.Pagina([], 0, None)
             if not dados.get("data"):
                 if pagina > 1:
-                    raise PncpErro(
+                    raise ListaIncompleta(
                         f"paginação interrompida em {caminho}: página "
                         f"{pagina} veio vazia mas havia mais anunciadas")
                 return _lista.Pagina([], 0, dados.get("totalRegistros"))

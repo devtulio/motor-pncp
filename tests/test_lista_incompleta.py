@@ -43,10 +43,31 @@ def test_lista_incompleta_nao_para_a_fase_como_portal_mudo(monkeypatch):
     assert len(erro.consultas_falhas) == len(MODALIDADES)
 
 
-def test_lista_incompleta_no_meio_prova_que_o_portal_responde(monkeypatch):
-    _, eventos, _ = fase(monkeypatch, lambda i, p: (
-        ListaIncompleta("6 de 7") if i % 4 == 3 else PncpErro("HTTP 500")))
-    assert "disjuntor" not in eventos
+@pytest.mark.parametrize("cada", [2, 5])
+def test_lista_incompleta_no_meio_nao_segura_a_parada_do_portal_ruim(monkeypatch, cada):
+    """Nada entregue e falhas de verdade: para, com ou sem listas no meio."""
+    _, eventos, feitas = fase(monkeypatch, lambda i, p: (
+        ListaIncompleta("6 de 7") if i % cada == 0 else PncpErro("HTTP 500")))
+    assert "disjuntor" in eventos and len(feitas) <= 10
+
+
+def test_falhas_espalhadas_entre_listas_incompletas_nao_param_antes_do_limite(monkeypatch):
+    _, eventos, feitas = fase(monkeypatch, lambda i, p: (
+        PncpErro("HTTP 500") if (p, i) in {(1, 3), (1, 9), (2, 3), (2, 9)}
+        else ListaIncompleta("6 de 7")))
+    assert "disjuntor" not in eventos and len(feitas) == 2 * len(MODALIDADES)
+
+
+@pytest.mark.parametrize("vazia", [
+    None, {"data": [], "totalRegistros": 2, "paginasRestantes": 0}], ids=["204", "200 vazio"])
+def test_pagina_vazia_no_meio_e_lista_incompleta(monkeypatch, vazia):
+    monkeypatch.setattr(Cliente, "get", lambda self, b, c, p, **k: vazia if p["pagina"] > 1
+                        else {"data": [{"numeroControlePNCP": "1"}], "totalRegistros": 2,
+                              "paginasRestantes": 1})
+    monkeypatch.setattr(Cliente, "_dormir", lambda self, s: None)
+    with pytest.raises(PncpErro) as e:
+        list(Motor(config=CFG).atas("1", DIA, DIA))
+    assert type(e.value) is ListaIncompleta and len(e.value.consultas_falhas) == 1
 
 
 def test_portal_mudo_segue_parando_a_fase_com_a_falha_do_momento(monkeypatch):

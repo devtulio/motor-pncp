@@ -163,7 +163,7 @@ class Motor:
         cobrem exatamente a janela dividida.
 
         **Lista que não fecha** (`ListaIncompleta`) é falha da consulta, mas
-        zera o disjuntor: o portal respondeu, só não entregou tudo.
+        o disjuntor a ignora: o portal respondeu, só não entregou tudo.
         """
         disjuntor = Disjuntor(self._config)
         total = len(consultas)
@@ -263,9 +263,9 @@ class Motor:
                             continue
                         if erro:
                             falhas[indice] = rotulo, erro
-                            if isinstance(erro, ListaIncompleta):
-                                disjuntor.sucesso()  # o portal respondeu
-                            elif disjuntor.falha():
+                            # lista que não fecha não conta: o portal respondeu
+                            # (não é falha), mas nada foi entregue (nem sucesso)
+                            if not isinstance(erro, ListaIncompleta) and disjuntor.falha():
                                 parar_fase(f"{rotulo}: {erro}")
                             continue
                         disjuntor.sucesso()
