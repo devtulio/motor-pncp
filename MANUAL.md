@@ -206,25 +206,26 @@ dividir. No 1º estouro, o motor troca de rota (`api/pncp`):
 Cada plano sai num registro só, com os campos de sempre. A reserva **não vale**, e
 a consulta segue com as tentativas e o erro de antes (`EstouroDeTempo`), se um ano
 não responder ou trouxer página vazia ou repetida, se faltar campo ou a data do
-plano for ilegível, se a
-quantidade não bater ou se **nenhum** plano for do dia: esta
+plano for ilegível, se a quantidade não bater ou se **nenhum** plano for do dia: esta
 rota não tem um total que prove a ausência. Nesse caso o dia custa mais: a
-tentativa perdida e, em geral, menos de 40 pedidos a mais.
+tentativa perdida e até cerca de 50 pedidos, no pior caso estimado.
 
 Medido em 23/12/2026: numa secretaria com 14 planos por ano, um dia com 5 planos e
 1.981 itens falhou em 11 tentativas na rota normal, inclusive com página de 10; pela
-reserva veio em 48 s, 30 deles à espera do 1º estouro. Nos três
+reserva veio em 48 s (55 s na 1.19.1), 30 deles à espera do 1º estouro. Nos três
 dias, de dois outros órgãos, em que as duas rotas responderam (3.822, 134 e 131
-itens, um plano por dia), o resultado foi idêntico; com vários planos no dia não deu
-para comparar, porque a rota normal estourou em todos.
+itens, um plano por dia), o resultado foi idêntico. Com vários planos no dia, a rota
+normal estourou em todos; a conferência foi contra o banco de um consumidor: 1.973
+dos 1.981 itens já estavam lá, idênticos, e 8 faltavam.
 
 A lista de planos diz «sem plano» com HTTP 404 e duas mensagens: «Nenhum Plano de
 Contratações Anual cadastrado para o ano informado» e «CNPJ do Órgão/Entidade
 inválido» (também para a página além do fim). Qualquer outro 404 é falha. Desde a
 1.19.1, cada «sem plano» é perguntado de novo depois do último ano (8 pedidos a mais,
-em geral), e a reserva só vale se todos se confirmarem. **Limite conhecido:** um
-engano do portal que dure mais que esse intervalo, de alguns segundos, ainda
-esconderia os planos daquele ano; nunca observado.
+em geral), e a reserva só vale se todos se confirmarem. **Limites conhecidos**, nunca
+observados: um engano do portal que dure mais que esse intervalo, de alguns segundos,
+ainda esconderia os planos daquele ano; e, num ano com mais de uma página de planos
+(mais de 500), um plano que mude de página durante a leitura pode escapar.
 
 ### `consultar_orgao(cnpj) -> Orgao | None`
 
@@ -1045,8 +1046,8 @@ O resumo separa por host, porque eles caem independentemente:
 
 | Host | Fases | 2026-09-06 | 2026-09-07 | 2026-09-08 | 2026-09-19 | 2026-12-08 | 2026-12-09 | 2026-12-08 | 2026-12-09 |
 |---|---|---|---|---|---|---|---|---|---|
-| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, a 1.17.0 em 21/12/2026, a 1.17.1, a 1.17.2 e a 1.17.3 em 22/12/2026, 7/7; a 1.17.4 em 23/12/2026, 7/7 em 20 dias, com o portal lento (2 divisões de janela em `contratos`), e à parte a releitura forçada em São José do Rio Preto: os mesmos 154 registros da leitura normal; a 1.18.0 em 23/12/2026, 7/7 em 20 dias, testada logo depois de publicada: a mesma releitura forçada deu os mesmos 154 registros, e uma lista de atas com o total aumentado de propósito saiu como `ListaIncompleta` e o `refazer` trouxe as 5; a 1.19.0 em 23/12/2026, 7/7 em 20 dias, e à parte a [reserva do PCA](#dia-que-o-portal-não-consegue-responder); a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
-| `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3, v1.16.0, v1.17.0, v1.17.1, v1.17.2, v1.17.3, v1.17.4, v1.18.0 e v1.19.0, com a fase `modalidades`: 20 iguais) |
+| `api/consulta` | `sonda`, `contar_contratacoes`, `contratacoes`, `contratos`, `atas`, `pca`, `consultar_contratacao` (desde 1.16.0) | 5/5 ok | 6/6 ok — 649 contratações em várias páginas, `contar` = baixadas | 6/6 ok (v1.1.0, 1.1.1 e 1.2.0) — portal caiu à tarde (504/503/timeout por ~3h) e cada smoke precisou de 2ª rodada | ok (v1.3.0) — 175 contratações em 34 s, sequencial; com falha provocada, repescagem + `refazer` fecharam os mesmos 175. Em 18/09 (v1.2.1) este host esteve em timeout o dia todo | 5/6 ok (v1.10.1) — `contratos` com HTTP 500 sustentado do PNCP (externo, `atas` e `pca` ok); `contar` 23 = baixadas | 6/6 ok (v1.11.0, v1.12.0, v1.13.0, v1.13.1 e v1.14.0, e v1.14.1, v1.15.0, v1.15.1 e v1.15.2 na mesma data; a 1.15.3 em 19/12/2026, conferindo o certificado pelo nome `www`; a 1.16.0 em 20/12/2026, a 1.17.0 em 21/12/2026, a 1.17.1, a 1.17.2 e a 1.17.3 em 22/12/2026, 7/7; a 1.17.4 em 23/12/2026, 7/7 em 20 dias, com o portal lento (2 divisões de janela em `contratos`), e à parte a releitura forçada em São José do Rio Preto: os mesmos 154 registros da leitura normal; a 1.18.0 em 23/12/2026, 7/7 em 20 dias, testada logo depois de publicada: a mesma releitura forçada deu os mesmos 154 registros, e uma lista de atas com o total aumentado de propósito saiu como `ListaIncompleta` e o `refazer` trouxe as 5; a 1.19.0 em 23/12/2026, 7/7 em 20 dias, e à parte a [reserva do PCA](#dia-que-o-portal-não-consegue-responder), as duas repetidas na 1.19.1, no mesmo dia; a 1.14.0 em 17/12/2026 com 2 divisões de janela em `contratos`: 362 registros) — `contar` 23 = baixadas; `contratos` voltou (362); método `contratacoes_da_uf` conferido à parte (SP, 14–20: 10 registros) |
+| `api/pncp` | `consultar_orgao`, `modalidades_ativas`, `itens_e_resultados` (itens, resultados, termos) | 0/2 — HTTP 503 sustentado há >24h | 2/2 ok | 2/2 ok | ok em 18/09 (órgão e itens com o caminho escapado; entrada hostil volta 400) | 2/2 ok | 3/3 ok (v1.12.0, v1.13.0, v1.13.1, v1.14.0, v1.14.1, v1.15.0, v1.15.1, v1.15.2, v1.15.3, v1.16.0, v1.17.0, v1.17.1, v1.17.2, v1.17.3, v1.17.4, v1.18.0, v1.19.0 e v1.19.1, com a fase `modalidades`: 20 iguais) |
 | Banco Central | `ipca` | ok | ok | ok | ok | ok | ok |
 
 `termos_aditivos` também não faz parte do diagnóstico do CLI: na 1.17.1 foi

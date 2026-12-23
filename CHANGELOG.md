@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [Não publicado]
+## [1.19.1] — 2026-12-23
 
 ### Fixed
 - `pca`, rota de reserva: o «não há plano» de cada ano valia na primeira resposta;
