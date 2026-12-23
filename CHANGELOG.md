@@ -5,7 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 ## [1.18.0] — 2026-12-23
 
 Publicada sem o teste contra o portal real que costuma preceder cada versão:
-conferida por testes automáticos e simulação.
+conferida por testes automáticos e simulação. O teste foi feito logo depois, no
+mesmo dia, e passou (resultado no MANUAL, em «Diagnóstico ao vivo»).
 
 ### Added
 - `ListaIncompleta`, subclasse de `PncpErro`: o portal respondeu, mas a lista não
