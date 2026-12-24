@@ -116,21 +116,28 @@ def test_dois_clientes_do_mesmo_processo_dividem_o_ritmo(urlopen_fake, monkeypat
 
 def test_ritmo_entre_processos_de_verdade(tmp_path):
     """Três processos Python reais disputando o mesmo host: o menor
-    intervalo entre duas requisições QUAISQUER respeita o alvo."""
+    intervalo entre duas requisições QUAISQUER respeita o alvo.
+
+    Mede a hora que o motor grava com a trava na mão: anotada depois de
+    `aguardar`, ela atrasa com a máquina ocupada e o teste falha à toa."""
     script = textwrap.dedent(f"""
         import json, sys, time
         sys.path.insert(0, {str(_src())!r})
         from motor_pncp._ritmo import Ritmo
+        marcas, gravar = [], Ritmo._gravar
+        def anotar(f, ultima, bloqueado_ate):
+            marcas.append(ultima)
+            gravar(f, ultima, bloqueado_ate)
+        Ritmo._gravar = staticmethod(anotar)
         r = Ritmo({str(tmp_path)!r})
-        marcas = []
         for _ in range(4):
             r.aguardar("host", 0.3, time.sleep)
-            marcas.append(time.time())
         print(json.dumps(marcas))
     """)
     ps = [subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
           for _ in range(3)]
     marcas = sorted(m for p in ps for m in json.loads(p.communicate(timeout=60)[0]))
+    assert len(marcas) == 12
     menor = min(b - a for a, b in zip(marcas, marcas[1:]))
     assert menor >= 0.29, menor
 
